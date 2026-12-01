@@ -52,7 +52,7 @@ For each identified value, produce the correct {{TARGET_LANGUAGE}} translation. 
 
 - Translate naturally — not word-for-word. Use the tone of the surrounding context.
 - {{FORMALITY_NOTE}}
-- Plural forms using Laravel's `|` syntax must be preserved: `'{\1'}in :count day|[2,*]in :count days'` → translate each segment, keep the `|` syntax intact.
+- Plural forms using Laravel's `|` syntax must be preserved: `'{1}in :count day|[2,*]in :count days'` → translate each segment, keep the `|` syntax intact.
 - Never rename or translate `:placeholder` tokens (`:count`, `:name`, `:Name`, `:NAME`) — the casing
   carries Laravel's capitalisation behaviour, so copy them through verbatim.
 - Leave Blade and HTML fragments inside a value alone (`{{ $var }}`, `@lang(...)`, `<a href="...">`)
