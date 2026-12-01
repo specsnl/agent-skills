@@ -2,7 +2,7 @@
 name: import-linear-issue
 description: >
   Use this skill to move Linear issues to GitHub issues — one issue ("import ABC-123 into GitHub") or every
-  open issue of a Linear team ("migrate team ABC to GitHub issues", "zet de Linear issues van <team> over naar
+  open issue of a Linear team ("migrate team ABC to GitHub issues", "zet de Linear issues van team ABC over naar
   GitHub"). Evaluates each issue against the code before it moves (still accurate? still needed? already
   done?), writes the survivors as new GitHub issues through the `write-issue` skill, leaves Linear out of the
   GitHub side entirely, and cancels the Linear originals with a link or the reason they were not moved.
