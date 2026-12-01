@@ -32,6 +32,12 @@ issue (GitHub via a GitHub MCP or the `gh` CLI, or Linear via the Linear MCP), c
 implement the change with small, clearly-messaged commits, and stop before opening a PR — the PR is
 only created when you explicitly ask (via the `create-pr` skill).
 
+**import-linear-issue**:  
+Move one Linear issue, or every open issue of a Linear team, to GitHub issues. Evaluates each issue against the
+code first (still accurate, still needed, already done), writes the survivors through `write-issue`, keeps Linear
+out of the GitHub side (including Linear's linkback comments), and cancels the Linear originals with a link or
+the reason they were not moved. Done, canceled and duplicate issues are never moved.
+
 **update-pr**:  
 Use whenever the commits of a branch with an open PR change (push, force-push, rebase, review fixes,
 added or dropped commits). Rebuilds the generated parts of the PR description — and the title when the
