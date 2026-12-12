@@ -1,7 +1,7 @@
 ---
 name: ci-green-check
 description: >
-  Use this skill after every code change in a repository to discover and run all CI checks locally before finishing work. Triggers automatically after completing any code edit, bug fix, refactor, or feature implementation. Also triggers when the user says "run the checks", "make sure everything is green", "verify the build", or "are the tests passing?". This skill reads .github/workflows and the Taskfile to discover what checks exist, runs everything that can be run locally (tests, linters, static analysis), attempts to auto-fix any failures, and reports checks that require cloud/secrets so the user is aware. For PHP repositories it hands off the concrete commands to the `php-checks` skill from the `php` plugin. Never consider a task done until all locally runnable checks pass.
+  Use this skill after every code change in a repository to discover and run all CI checks locally before finishing work. Triggers automatically after completing any code edit, bug fix, refactor, or feature implementation. Also triggers when the user says "run the checks", "make sure everything is green", "verify the build", or "are the tests passing?". This skill reads .github/workflows and the Taskfile to discover what checks exist, runs everything that can be run locally (tests, linters, static analysis), attempts to auto-fix any failures, and reports checks that require cloud/secrets so the user is aware. The concrete commands for PHP and Go repositories live in its PHP and Go references. Never consider a task done until all locally runnable checks pass.
 ---
 
 # CI Green Check
@@ -14,14 +14,10 @@ before finishing.
 This skill owns *discovery, ordering, the fix loop, and reporting*. The concrete commands depend on
 the stack:
 
-- **PHP** (a `composer.json` exists at the repo root) → invoke the `php-checks` skill from the `php`
-  plugin for environment setup and the exact tool commands, then come back here for Steps 4–6.
-- **Go** (a `go.mod` exists) → there is no separate skill: derive the commands as below, and run them
-  through the Go reference of the `code:executing-commands` skill (the `go-builder` service of the Specs Go
-  template). Specs Go projects gate on `task checkall` (`tidy:check`, `lint`, `test`, `release:check`,
-  `md:check`); elsewhere the workflow typically runs `go mod tidy -diff`, `go vet ./...`,
-  `golangci-lint run` and `go test -race ./...`. Auto-fix lint and format issues with `task lint:fix` /
-  `task fmt` (or `golangci-lint run --fix` / `golangci-lint fmt`).
+- **PHP** (a `composer.json` exists at the repo root) → read [references/php.md](references/php.md) for
+  the environment setup and the exact tool commands, then come back here for Steps 4–6.
+- **Go** (a `go.mod` exists) → read [references/go.md](references/go.md) the same way.
+- A repository with both (e.g. a Go service with PHP tooling) reads both.
 - **Anything else** → derive the commands from the Taskfile and the workflow steps you discovered in
   Step 1, following the runner rules in Step 3.
 
@@ -88,7 +84,7 @@ Group everything into two lists:
 
 Before running, verify the environment is ready.
 
-For PHP repos, the `php-checks` skill handles this — hand off now.
+For PHP and Go repos, the stack reference handles this — follow its Step 1 now.
 
 Otherwise: if a setup/install/init task was found in Step 1, run it — it likely handles dependency
 installation and config setup.

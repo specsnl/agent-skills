@@ -12,8 +12,8 @@ Claude: `claude plugin install github@specs`
 After every code change, discover and run all CI checks found in `.github/` locally before finishing.
 Reads the Taskfile and `.github/workflows` to find all checks, runs everything that can be run
 locally (tests, linters, static analysis), attempts to auto-fix failures, and reports checks that
-require cloud/secrets. In PHP repositories it hands the concrete commands off to the `php-checks`
-skill from the `php` plugin.
+require cloud/secrets. The concrete commands for PHP and Go repositories live in its
+`references/php.md` and `references/go.md`.
 
 **create-commit**:  
 Use for every git commit. The user is author and committer, commit messages carry no Claude/AI

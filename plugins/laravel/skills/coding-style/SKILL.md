@@ -238,4 +238,4 @@ Sweep the diff (`git diff`) for:
 - a helper where a facade exists, including `now()`;
 - Pest syntax in a test.
 
-Then run the project's checks with the `php:php-checks` skill.
+Then run the project's checks with the `github:ci-green-check` skill (its PHP reference).

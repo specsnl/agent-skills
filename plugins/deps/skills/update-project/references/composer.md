@@ -42,8 +42,8 @@ Composer update and the Composer audit, continue with the others, and report the
 
 ## Checks
 
-Invoke the `php:php-checks` skill to find them: the Taskfile (`task checkall` in Specs projects), the composer
-scripts (`composer run-script --list`) and the CI workflows (via `github:ci-green-check`'s discovery). The PHP
+Invoke the `github:ci-green-check` skill and its PHP reference to find them: the Taskfile (`task checkall` in Specs projects), the composer
+scripts (`composer run-script --list`) and the CI workflows (its discovery). The PHP
 specifics of the fix loop in Phase 3 of `../SKILL.md`:
 
 - **Style:** run the project's style fixer (e.g. `task composer:script:fixstyle`, phpcbf, `php-cs-fixer fix` or
@@ -116,7 +116,7 @@ PR body bullet: `Updated Composer dependencies`.
 2. Run `composer outdated --direct --major-only` (`task composer:cmd:outdated -- --direct --major-only` in Specs
    projects) to check for any major updates that are available for direct dependencies. If there are any, create a
    summary and suggest to the user to update those as well.
-3. For the full audit and major-version analysis, point the user to the `/php:project-health-check` command.
+3. For the full audit and major-version analysis, point the user to the `/deps:project-health-check` skill.
 
 ## Dependabot
 

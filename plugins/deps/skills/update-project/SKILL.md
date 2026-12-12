@@ -29,14 +29,13 @@ A phase or step that does not apply to the project (according to Phase 0) is ski
 
 ## Skills this one builds on
 
-| Skill                       | When its plugin isn't installed                                                                                                                                                       |
-|-----------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `code:executing-commands`   | Use its tier order: a task from `task --list`, the Taskfile's `dc:run:<service>` wrapper, `docker compose run --rm`, a pinned `docker run`, and the host only as a last resort.       |
-| `php:php-checks`            | Run the PHP commands in the `php` service (or a pinned `ghcr.io/specsnl/php<xy>/builder` image), and take the checks from `task checkall`, the composer scripts and the CI workflows. |
-| `github:ci-green-check`     | Run `task checkall`, otherwise the check steps of the CI workflows.                                                                                                                   |
-| `github:create-commit`      | `git commit` with the user's git identity as author and committer, without AI trailers.                                                                                               |
-| `github:create-pr`          | Push the branch and run `gh pr create --base <default>` with the title and body from [Final State](#final-state).                                                                     |
-| `code:autonomous-execution` | The [Failure handling](#failure-handling) rules below.                                                                                                                                |
+| Skill                       | When its plugin isn't installed                                                                                                                                                 |
+|-----------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `code:executing-commands`   | Use its tier order: a task from `task --list`, the Taskfile's `dc:run:<service>` wrapper, `docker compose run --rm`, a pinned `docker run`, and the host only as a last resort. |
+| `github:ci-green-check`     | Run `task checkall`, otherwise the project's scripts (composer scripts, `package.json` scripts) and the check steps of the CI workflows.                                        |
+| `github:create-commit`      | `git commit` with the user's git identity as author and committer, without AI trailers.                                                                                         |
+| `github:create-pr`          | Push the branch and run `gh pr create --base <default>` with the title and body from [Final State](#final-state).                                                               |
+| `code:autonomous-execution` | The [Failure handling](#failure-handling) rules below.                                                                                                                          |
 
 Recommend installing a missing plugin in the result (`claude plugin install <plugin>@specs`).
 
@@ -249,7 +248,7 @@ procedure:
 1. **Update** with the layer's command.
 2. **Run the project checks**, when the layer says so: `task checkall` in Specs projects, otherwise the checks the
    `github:ci-green-check` skill discovers (Taskfile, the layer's script runner, the CI workflows), with the layer's
-   Checks section for the concrete tools (in PHP projects: the `php:php-checks` skill). If any check
+   Checks section for the concrete tools (`github:ci-green-check` has a PHP and a Go reference). If any check
    fails, attempt to fix the issue, then re-run the checks to confirm resolution before proceeding:
     - Style issues: run the project's fixer or formatter (the layer names them), then fix what remains by hand.
       Re-run the checks after each attempt.
@@ -463,8 +462,8 @@ State below), then report the Phase 7 summary to the user.
 dependencies), create a summary of the results, and suggest to the user to fix the issues and do the major updates
 that are found.
 2. List the pins Phase 4 couldn't check (no version source, a tag-less digest pin, a lower version found).
-3. Keep this phase a short summary. For a full audit and major-version analysis of a PHP project, point the user to
-the `/php:project-health-check` command; don't run it from here.
+3. Keep this phase a short summary. For a full audit and major-version analysis, point the user to the
+`/deps:project-health-check` skill; don't run it from here.
 
 ------------------------------------------------------------------------
 
