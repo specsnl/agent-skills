@@ -26,11 +26,11 @@ Every phase covers **both** ecosystems: Composer and the Node packages (when the
   to a scratch directory outside the project (`mktemp -d`). After every command that resolves dependencies, compare
   them with the copies. If one changed, restore it from the copy (which holds the user's uncommitted edits too) and
   record which command changed it.
-- **Commands.** Invoke the `php:executing-commands` skill (on top of `code:executing-commands`) before running any
+- **Commands.** Invoke the `code:executing-commands` skill (with its PHP and Node references) before running any
   project command, and run every command
   through its tiers: a project task first, then the containers, the host only as a last resort. The analysis tools of
   Phase 4 run through the docker tiers too, without being added to the project.
-- **Node package manager.** Detect `<pm>` (npm, pnpm or yarn) as described in the "Node package manager" section of
+- **Node package manager.** Detect `<pm>` (npm, pnpm or yarn) as described in the Node reference (`references/node.md`) of
   `code:executing-commands`, and use its column of the command map. A Bun project skips the Node parts and says so in the
   report.
 - **Never dead-end.** Follow the `autonomous-execution` skill of the `code` plugin. A check that can't run (no
@@ -62,7 +62,7 @@ A clean working tree is not required: nothing is committed.
    When that fails, compare against the registry instead (see Phase 2) and record it.
 4. **Record the platform:**
     - **PHP:** `config.platform.php` and `require.php` of `composer.json`, and the runtime PHP of the image or container
-      the commands run in (`php --version` through `php:executing-commands`). Note when they disagree.
+      the commands run in (`php --version` through `code:executing-commands`). Note when they disagree.
     - **Node:** `engines.node`, `.nvmrc` / `.node-version`, and the runtime `node --version`. Note `<pm>` and its
       version (`packageManager`).
     - **Framework:** `laravel/framework`, `symfony/framework-bundle` (or the `symfony/*` packages) and their locked

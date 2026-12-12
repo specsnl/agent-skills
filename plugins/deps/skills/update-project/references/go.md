@@ -1,7 +1,7 @@
 # Go layer
 
 The Go part of the `update-project` skill (`../SKILL.md`). It applies when the repository tracks a `go.mod`. Run
-every command through `code:executing-commands` (its "Go" section): in Specs projects `task dc:run:go-builder -- go <args>` when there is no specific task.
+every command through `code:executing-commands` (its Go reference): in Specs projects `task dc:run:go-builder -- go <args>` when there is no specific task.
 
 ## Detect
 
@@ -23,7 +23,7 @@ every command through `code:executing-commands` (its "Go" section): in Specs pro
 ## Specs conventions
 
 Specs Go projects follow [`specsnl/specs-go-cli-template`](https://github.com/specsnl/specs-go-cli-template), as
-described in the Go section of `code:executing-commands`: flattened `tidy`, `tidy:check`, `test`, `test:update`,
+described in the Go reference of `code:executing-commands`: flattened `tidy`, `tidy:check`, `test`, `test:update`,
 `lint`, `lint:fix`, `fmt` and `checkall` tasks, the `dc:run:<service>` wrapper, profile-gated tool services
 (`go-builder`, `golangci-lint`, `goreleaser`, `hadolint`, `node`, `hugo`) with a shared `cache` volume, and `go.mod`
 as the single Go pin: an exact `go 1.27.4` directive without a `toolchain` line, read by CI through

@@ -130,8 +130,7 @@ reuse the spec and branch extra assertions on `test.info().project.name`.
 
 ## Phase 4 — CI job
 
-`<pm>` is the project's Node package manager (npm, pnpm or yarn), detected as described in the "Node
-package manager" section of the `code:executing-commands` skill (`code` plugin). Never assume npm.
+`<pm>` is the project's Node package manager (npm, pnpm or yarn), detected as described in the Node reference (`references/node.md`) of the `code:executing-commands` skill (`code` plugin). Never assume npm.
 
 Specs projects run E2E through Docker and Task, against the real stack — not `artisan serve`. Add a
 job to the existing CI workflow that mirrors `.taskfiles/Taskfile.e2e.yml`. The task names below are

@@ -20,8 +20,8 @@ Specs projects keep the Specs way of working: `task` targets, the Specs template
 [`specsnl/specs-go-cli-template`](https://github.com/specsnl/specs-go-cli-template) for Go), Specsnl image naming
 and the `github:create-pr` title rules. For any other project, use whatever the project already uses.
 
-Invoke the `code:executing-commands` skill before running any project command (and, in PHP projects, the
-`php:executing-commands` skill on top of it). It decides how commands run in this project: a `task` target first,
+Invoke the `code:executing-commands` skill before running any project command, with the reference of each stack
+the project has (PHP, Go, Node). It decides how commands run in this project: a `task` target first,
 then the containers, and the host only as a last resort. Never run a package manager or language toolchain directly
 on the host while a container route exists.
 
@@ -29,14 +29,14 @@ A phase or step that does not apply to the project (according to Phase 0) is ski
 
 ## Skills this one builds on
 
-| Skill                                      | When its plugin isn't installed                                                                                                                                                       |
-|--------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `code:executing-commands`                  | Use its tier order: a task from `task --list`, the Taskfile's `dc:run:<service>` wrapper, `docker compose run --rm`, a pinned `docker run`, and the host only as a last resort.       |
-| `php:executing-commands`, `php:php-checks` | Run the PHP commands in the `php` service (or a pinned `ghcr.io/specsnl/php<xy>/builder` image), and take the checks from `task checkall`, the composer scripts and the CI workflows. |
-| `github:ci-green-check`                    | Run `task checkall`, otherwise the check steps of the CI workflows.                                                                                                                   |
-| `github:create-commit`                     | `git commit` with the user's git identity as author and committer, without AI trailers.                                                                                               |
-| `github:create-pr`                         | Push the branch and run `gh pr create --base <default>` with the title and body from [Final State](#final-state).                                                                     |
-| `code:autonomous-execution`                | The [Failure handling](#failure-handling) rules below.                                                                                                                                |
+| Skill                       | When its plugin isn't installed                                                                                                                                                       |
+|-----------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `code:executing-commands`   | Use its tier order: a task from `task --list`, the Taskfile's `dc:run:<service>` wrapper, `docker compose run --rm`, a pinned `docker run`, and the host only as a last resort.       |
+| `php:php-checks`            | Run the PHP commands in the `php` service (or a pinned `ghcr.io/specsnl/php<xy>/builder` image), and take the checks from `task checkall`, the composer scripts and the CI workflows. |
+| `github:ci-green-check`     | Run `task checkall`, otherwise the check steps of the CI workflows.                                                                                                                   |
+| `github:create-commit`      | `git commit` with the user's git identity as author and committer, without AI trailers.                                                                                               |
+| `github:create-pr`          | Push the branch and run `gh pr create --base <default>` with the title and body from [Final State](#final-state).                                                                     |
+| `code:autonomous-execution` | The [Failure handling](#failure-handling) rules below.                                                                                                                                |
 
 Recommend installing a missing plugin in the result (`claude plugin install <plugin>@specs`).
 
@@ -182,7 +182,7 @@ Always branch from the chosen source (see step 2).
 
 ## Phase 2 --- Environment Preparation
 
-1. Invoke `code:executing-commands` (and `php:executing-commands` in PHP projects) to confirm how commands run in
+1. Invoke `code:executing-commands` to confirm how commands run in
 this project (and, with a Taskfile, which task targets are available) before running any commands.
 2. Start the project:
     - When the Taskfile has an `up` task: `task up`.

@@ -1,8 +1,8 @@
 # Composer layer
 
 The PHP part of the `update-project` skill (`../SKILL.md`). It applies when the repository tracks a
-`composer.json`. Run every command through the `php:executing-commands` skill of the `php` plugin, on top of
-`code:executing-commands` (see "Skills this one builds on" in `../SKILL.md` when they aren't installed).
+`composer.json`. Run every command through the `code:executing-commands` skill and its PHP reference (see "Skills this one
+builds on" in `../SKILL.md` when it isn't installed).
 
 ## Detect
 

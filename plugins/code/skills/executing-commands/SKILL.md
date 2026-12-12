@@ -1,24 +1,25 @@
 ---
 name: executing-commands
 description: >
-    REQUIRED: Execute this skill before running ANY project command (a package manager, a language toolchain, a
-    linter or test runner, docker, …) in any stack — PHP, Go, Node or another. It decides how each command runs: a
-    project task, the Taskfile's Compose wrapper, Docker Compose, a pinned `docker run`, or (last resort) the host. It
-    also detects the project's Node package manager and maps the Specs task names to the project's own equivalents.
-    PHP projects add the `php:executing-commands` skill on top of this one.
+    REQUIRED: Execute this skill before running ANY project command (composer, php, artisan, go, npm/pnpm/yarn,
+    node, a linter or test runner, docker, …) in any stack — PHP, Go, Node or another. It decides how each command
+    runs: a project task, the Taskfile's Compose wrapper, Docker Compose, a pinned `docker run`, or (last resort) the
+    host. It maps the Specs task names to the project's own equivalents, and its stack references cover the PHP
+    service and Specsnl images, the Go toolchain and the Node package manager. Do not run a package manager or
+    language toolchain directly on the host while a container route exists.
 ---
 
 # Repository Execution Rules
 
-These rules hold for every stack. Stack specifics live in their own section or skill:
+These rules hold for every stack. Read the reference of each stack the project has, next to this file:
 
-| Stack | Where                                                  | Adds                                                                    |
-|-------|--------------------------------------------------------|-------------------------------------------------------------------------|
-| PHP   | the `php:executing-commands` skill of the `php` plugin | the `php` service, the Specsnl PHP images, `fixuid`, Composer auth      |
-| Go    | [Go](#go) below                                        | the `go-builder` service, the `golang` image, the Go caches, toolchains |
-| Node  | [Node package manager](#node-package-manager) below    | npm, pnpm or yarn detection and the command map                         |
+| Stack | Read when                  | Reference                                | Adds                                                                                                    |
+|-------|----------------------------|------------------------------------------|---------------------------------------------------------------------------------------------------------|
+| PHP   | there is a `composer.json` | [references/php.md](references/php.md)   | the `php` service, the Specsnl PHP images, `fixuid`, Composer credentials, the Laravel template's tasks |
+| Go    | there is a `go.mod`        | [references/go.md](references/go.md)     | the Go template's tasks and services, the `golang` image, the Go caches, the toolchain                  |
+| Node  | there is a `package.json`  | [references/node.md](references/node.md) | npm, pnpm or yarn detection, where Node runs, the command map                                           |
 
-A project can combine stacks (e.g. a Go service with a `package.json`). Apply the section of the stack each command
+A project can combine stacks (e.g. a Go service with a `package.json`). Apply the reference of the stack each command
 belongs to.
 
 ## Execution Model
@@ -79,7 +80,7 @@ When there is no Taskfile, or it has no `dc:*` wrapper:
   shows which services the set defines; add `--profile '*'` (or `COMPOSE_PROFILES='*'`) to include the services
   behind a profile.
 - **Service:** the stack's service (the `php` service in PHP projects, `go-builder` in Go projects, see the stack
-  sections). Only use another service when the user or the command explicitly asks for it. Add
+  references). Only use another service when the user or the command explicitly asks for it. Add
   `--profile <name>` when that service sits behind a profile.
 - **Preparation:** when the Compose files have a one-off preparation service (e.g. `volume-init`, which creates the
   cache directories in a shared volume and hands them to the host user), run it first: `run --rm volume-init`.
@@ -104,7 +105,7 @@ scaffold after the user agreed to it.
 The scaffold is a Taskfile with tasks for the common commands of the stack, each running through Docker, and a
 Compose file with the services those tasks need. Use the Specs template of the stack as the reference shape:
 
-- PHP: `specsnl/specs-laravel-project` (see `php:executing-commands`).
+- PHP: `specsnl/specs-laravel-project` (see `references/php.md`).
 - Go: [`specsnl/specs-go-cli-template`](https://github.com/specsnl/specs-go-cli-template) — the `dc` taskfile
   (`compose`, `volume:init`, `run:*`) and the `go-builder`, `golangci-lint` and `volume-init` services.
 
@@ -124,7 +125,7 @@ When the project has no Compose setup (and no scaffold was added):
 
 - **Image:** prefer the image the project already uses for the same or an equivalent job — look in Dockerfiles,
   CI workflows (e.g. a `golang:1.27-trixie` or `node:24` job image) and docs. Fall back to the stack's default image
-  only when the project has none (PHP: `php:executing-commands`; Go: [Go](#go); Node: the `node` image whose major
+  only when the project has none (PHP and Go: their references; Node: the `node` image whose major
   matches `.nvmrc` / `.node-version` / `engines.node`).
 - **Pull on demand:** `docker pull` a missing image without asking first, and mention which image and tag you
   pulled.
@@ -143,7 +144,7 @@ docker run --rm \
     <image>:<version> <command>
 ```
 
-The stack sections add their cache volume and environment. Never print credentials: pass a credential that only
+The stack references add their cache volume, mount point and environment. Never print credentials: pass a credential that only
 exists as a variable on the host through by name (`--env NAME`), so its value never shows up in a command line or
 output.
 
@@ -203,110 +204,3 @@ A command that needs running services (a database, a queue) fails when they are 
 
 Projects whose Compose services all sit behind a profile (e.g. the Go template's tool services) have nothing to
 start: their services are one-off `run --rm` containers.
-
-## Node package manager
-
-Projects can use npm, pnpm or yarn. Detect the package manager (`<pm>`) once, and use it for every frontend
-command — never assume npm. Skills and commands that write `<pm>` refer to this section.
-
-### Detection
-
-1. **`packageManager` in `package.json`** (`pnpm@10.x`, `yarn@4.x`, `npm@11.x`). This is authoritative, and
-   corepack enforces it in images that ship corepack (e.g. the Specsnl PHP image that contains Node.js).
-2. **The lockfile:**
-    - `pnpm-lock.yaml` → pnpm
-    - `yarn.lock` → yarn: berry (v2+) when there is a `.yarnrc.yml` or `__metadata` in `yarn.lock`, otherwise
-      classic
-    - `package-lock.json` / `npm-shrinkwrap.json` → npm
-3. **No signal:** npm.
-
-**Conflicting signals** (several lockfiles, or a lockfile that doesn't match `packageManager`): carry on with the
-strongest signal — `packageManager` first; otherwise the package manager the CI workflows install with (`npm ci`,
-`pnpm install`, `yarn install`, or the `cache:` value of `actions/setup-node`); otherwise the most recently changed
-lockfile (`git log -1 --format=%cI -- <lockfile>`). The Taskfile's package manager namespace (`npm:*`, `pnpm:*`
-or `yarn:*`) is no signal on its own here: when it doesn't match, the tasks are the stray part. Record the conflict
-and the choice in the result, and suggest removing the stray lockfile.
-
-**Bun** (`bun.lock` / `bun.lockb`, or `packageManager: bun@…`) is not supported yet: skip the frontend steps and
-report that the project uses Bun.
-
-### Where Node runs
-
-In PHP projects, `php:executing-commands` decides where Node commands run (the `php` service when its image has
-Node.js). In other projects they run in a `node` service when the Compose files have one (as in the Go template),
-otherwise in a `node` image in tier 4.
-
-### Command map
-
-| Intent               | npm            | pnpm                             | yarn classic                     | yarn berry                         |
-|----------------------|----------------|----------------------------------|----------------------------------|------------------------------------|
-| install (CI, frozen) | `npm ci`       | `pnpm install --frozen-lockfile` | `yarn install --frozen-lockfile` | `yarn install --immutable`         |
-| in-range update      | `npm update`   | `pnpm update`                    | `yarn upgrade`                   | `yarn up -R '**'`                  |
-| audit                | `npm audit`    | `pnpm audit`                     | `yarn audit`                     | `yarn npm audit --all --recursive` |
-| outdated             | `npm outdated` | `pnpm outdated`                  | `yarn outdated`                  | none (only `upgrade-interactive`)  |
-| run script           | `npm run <s>`  | `pnpm run <s>`                   | `yarn run <s>`                   | `yarn run <s>`                     |
-| one-off binary       | `npx <bin>`    | `pnpm dlx <bin>`                 | `npx <bin>`                      | `yarn dlx <bin>`                   |
-
-`yarn up -R '**'` re-resolves every dependency within its existing range without touching `package.json`; a
-single `'*'` misses scoped packages.
-
-### Taskfile interplay
-
-The frontend tasks are named after the package manager they run: `npm:*` tasks run npm, and a pnpm or yarn project
-has `pnpm:*` or `yarn:*` tasks instead. Skills and commands write them as `<pm>:*`.
-
-1. Use the namespace that matches `<pm>` (e.g. `task pnpm:install`, `task yarn:script:build`).
-2. When the Taskfile only has another manager's namespace (e.g. `npm:*` tasks in a pnpm project), don't use it — it
-   would run the wrong package manager. Run the `<pm>` command through the Compose wrapper (tier 2) instead, e.g.
-   `task dc:run:php -- pnpm install --frozen-lockfile`, and suggest in the result that the tasks follow the
-   project's package manager.
-3. Without any package manager namespace, use the same tier 2 route.
-
-## Go
-
-A Go project has a `go.mod` (and possibly a `go.work` with several modules).
-
-### Specs Go template
-
-Specs Go projects follow [`specsnl/specs-go-cli-template`](https://github.com/specsnl/specs-go-cli-template):
-
-- The Taskfile flattens its `go` and `lint` taskfiles, so the tasks are `tidy`, `tidy:check`, `test`, `build`,
-  `lint`, `lint:fix`, `fmt` and `checkall`, next to `dc:*`, `md:*` (`md:check`, `md:fix`), `release:*` (`check`,
-  `dry-run`) and optionally `docs:*` and `image:*`.
-- Every tool runs in a Compose service behind a profile: `go-builder` (profile `build`), `goreleaser` (`build`),
-  `golangci-lint` and `hadolint` (`lint`), `node` (`markdown`) and `hugo` (`docs`). `volume-init` prepares the
-  shared `cache` volume (`/cache/go-build`, `/cache/go-mod`, `/cache/golangci-lint`, `/cache/npm`).
-- `task dc:run:<service> -- <command>` runs any command in a service; it runs `volume-init` first and passes the
-  host user.
-
-So a Go command without a task runs as `task dc:run:go-builder -- go <args>`.
-
-### Service and image
-
-- **Tier 3 service:** `go-builder`, or the service that builds or uses a `golang` image. Add its profile
-  (`--profile build` in the template), run `volume-init` first when it exists, and keep the service's `GOCACHE` /
-  `GOMODCACHE` environment.
-- **A service built from the Dockerfile** (e.g. `go-builder` with `build.target: builder-download`): rebuild it after
-  the Dockerfile's `golang` image or `go.mod` changed (`task dc:build`, or
-  `docker compose --profile '*' build --pull go-builder`), otherwise the old toolchain keeps running.
-- **Tier 4 image:** `golang:<version>-<flavour>`: the version from the `go` directive in `go.mod` (or a newer
-  patch of it), the flavour the project uses elsewhere (e.g. `-trixie`), otherwise the Debian flavour of the latest
-  stable image. Keep the Go caches in a named volume:
-
-```shell
-docker run --rm --user root --volume specs-go-cache:/cache busybox:<version> \
-    sh -c "mkdir -p /cache/go-build /cache/go-mod && chown -R $(id -u):$(id -g) /cache"
-docker run --rm \
-    --volume "$PWD":/src --workdir /src \
-    --user "$(id -u):$(id -g)" --env HOME=/tmp \
-    --volume specs-go-cache:/cache --env GOCACHE=/cache/go-build --env GOMODCACHE=/cache/go-mod \
-    golang:<version>-<flavour> go <args>
-```
-
-### Toolchain
-
-The official `golang` images set `GOTOOLCHAIN=local`: a `go` directive newer than the image's Go fails with
-"go.mod requires go >= …". Don't work around that by switching `GOTOOLCHAIN` for project commands; run the command
-in an image that is at least the `go` directive, and report that the project's pinned image lags behind `go.mod`.
-Tools that pin their own Go (e.g. the `goreleaser` service) may set `GOTOOLCHAIN=auto` themselves; leave that as
-the project has it.

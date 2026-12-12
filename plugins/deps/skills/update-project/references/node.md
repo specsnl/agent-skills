@@ -7,8 +7,8 @@ in Specs PHP projects, a `node` service, or a `node` image).
 
 ## Detect
 
-The Node package manager (`<pm>`: npm, pnpm or yarn), detected as described in the "Node package manager" section
-of `code:executing-commands` (`packageManager` first, then the lock file). Record any conflicting signals and the
+The Node package manager (`<pm>`: npm, pnpm or yarn), detected as described in the Node reference
+(`references/node.md`) of `code:executing-commands` (`packageManager` first, then the lock file). Record any conflicting signals and the
 choice. A Bun project skips this layer (the package manager version, the dependencies and the audit) and says so in
 the report.
 

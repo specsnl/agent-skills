@@ -1,28 +1,7 @@
----
-name: executing-commands
-description: >
-    REQUIRED: Execute this skill before running ANY project commands in a PHP project (composer, npm/pnpm/yarn, php,
-    artisan, docker, etc.). It is the PHP layer of the `code:executing-commands` skill, which decides how each
-    command runs (a project task, the Taskfile's Compose wrapper, Docker Compose, a pinned `docker run`, or as a last
-    resort the host) and detects the Node package manager. This skill adds the PHP specifics: the `php` service, the
-    Specsnl PHP images, `fixuid`, Composer credentials and the Specs Laravel template's tasks. Do not run composer,
-    the Node package manager, node or php directly on the host while a container route exists.
----
+# PHP
 
-# Repository Execution Rules — PHP
-
-Follow the `code:executing-commands` skill of the `code` plugin (`plugins/code/skills/executing-commands/SKILL.md`)
-for everything that isn't PHP-specific: the tiers 1–5 of its Execution Model, the scaffold offer, "When `task` is
-not installed", "Specs task names and project equivalents", the Node package manager detection and its command map.
-This skill only adds what differs in PHP projects.
-
-When the `code` plugin isn't installed, don't stop: use its tier order — a task from `task --list`, then
-`task dc:run:php -- <command>`, then `docker compose --file … run --rm --user "$(id -u):$(id -g)" php <command>` with
-all of the project's Compose files, then a pinned `docker run` (see
-[Tier 4 with the Specsnl PHP images](#tier-4-with-the-specsnl-php-images)), and the host only as a last resort, after
-checking the tool's version and saying it runs on the host. Detect the Node package manager from `packageManager` in
-`package.json`, then the lock file (`pnpm-lock.yaml`, `yarn.lock`, `package-lock.json`), otherwise npm. Recommend
-installing it in the result (`claude plugin install code@specs`).
+The PHP part of the `executing-commands` skill (`../SKILL.md`). Read it when the project has a `composer.json`. Do
+not run composer, the Node package manager, node or php directly on the host while a container route exists.
 
 ## The `php` service
 
@@ -43,7 +22,7 @@ another service if:
 
 ## Scaffold shape
 
-When `code:executing-commands` offers a scaffold in a PHP project, use the `dc` / `dc:run:*` tasks and the
+When `../SKILL.md` offers a scaffold in a PHP project, use the `dc` / `dc:run:*` tasks and the
 `php-exec` service of the Specs template (`specsnl/specs-laravel-project`) as the reference shape. Run the services
 as `user: ${FIXUID:-1000}:${FIXGID:-1000}` with `entrypoint: ["fixuid", "-q"]` (Specsnl images), mount the project
 at `/var/www` and a named volume at `/cache`.
@@ -59,7 +38,7 @@ back to the Specsnl images only when the project has none (see [Picking the PHP 
   (see "Where Node.js lives" in the `php-images` skill of the `docker` plugin). Both have corepack, so pnpm and
   yarn follow the `packageManager` field.
 
-For Specsnl images, pin the latest release tag of `specsnl/php<xy>`
+Mount the project at `/var/www` (the PHP images' working directory), not at `/src`. For Specsnl images, pin the latest release tag of `specsnl/php<xy>`
 (`gh api repos/specsnl/php<xy>/releases/latest --jq .tag_name`), never `latest`. The invocation:
 
 ```shell
@@ -126,7 +105,7 @@ non-Specs projects may use entirely different names — `task --list` is always 
 ## Examples
 
 These are the Specs template's tasks; in other projects, use their equivalents (see "Specs task names and project
-equivalents" in `code:executing-commands`).
+equivalents" in `../SKILL.md`).
 
 Run tests:
 

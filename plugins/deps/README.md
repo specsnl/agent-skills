@@ -9,8 +9,8 @@ templates and conventions (the Laravel template, `specsnl/specs-go-cli-template`
 Claude: `claude plugin install deps@specs`
 
 It builds on the `code` plugin (`executing-commands`, `autonomous-execution`) and the `github` plugin
-(`ci-green-check`, `create-commit`, `create-pr`). PHP projects also need the `php` plugin (`executing-commands`,
-`php-checks`).
+(`ci-green-check`, `create-commit`, `create-pr`). PHP projects also need the `php` plugin
+(`php-checks`).
 
 ## Skills
 

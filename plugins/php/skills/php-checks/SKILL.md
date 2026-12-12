@@ -13,8 +13,8 @@ description: >
 # PHP checks
 
 > **Prerequisite — Command execution rules apply.**
-> The `php:executing-commands` skill (on top of `code:executing-commands`) governs how every command in this skill
-> must be run: a project task
+> The `code:executing-commands` skill (with its PHP reference, `references/php.md`) governs how every command in
+> this skill must be run: a project task
 > first (run `task --list` to see what this project actually exposes), then its Compose wrapper,
 > Docker Compose, a pinned `docker run`, and the host only as a last resort.
 
@@ -83,7 +83,7 @@ idempotent — run it rather than reproducing those steps by hand.
 If dependencies drifted after a pull (new migrations, changed lock files), run `task refresh`, or the
 project's equivalent.
 
-Without those tasks, prepare the environment through `php:executing-commands`: start the services when
+Without those tasks, prepare the environment through `code:executing-commands`: start the services when
 the project has Compose files, then install the dependencies (`composer install`). Libraries without
 services only need the install.
 
@@ -185,11 +185,10 @@ task md:fixstyle
 task <pm>:script:build                       # e.g. task pnpm:script:build
 ```
 
-The frontend commands go through the project's Node package manager (`<pm>`), detected by the "Node
-package manager" section of `code:executing-commands`, which also maps each intent to its `<pm>` command. The
+The frontend commands go through the project's Node package manager (`<pm>`), detected by the Node reference (`references/node.md`) of `code:executing-commands`, which also maps each intent to its `<pm>` command. The
 tasks are named after the package manager (`npm:*`, `pnpm:*`, `yarn:*`): use the namespace that matches
 `<pm>`. When the Taskfile only has another manager's namespace, run the `<pm>` command (e.g. `pnpm audit`,
-`pnpm run build`) through `php:executing-commands` instead.
+`pnpm run build`) through `code:executing-commands` instead.
 
 Pass extra arguments after `--`, e.g. `task composer:cmd:outdated -- --direct --major-only` or
 `task composer:script:test -- --filter=SomeTest`.
@@ -197,12 +196,12 @@ Pass extra arguments after `--`, e.g. `task composer:cmd:outdated -- --direct --
 **Laravel only:** note what CI runs that these tasks do not: the **Model DocBlocks** job regenerates
 `php artisan ide-helper:models --write` and fails on a dirty `app/Models/`. When the project uses
 `barryvdh/laravel-ide-helper`, reproduce it with `task artisan:run:ide-helper:models -- --write` (or
-`php artisan ide-helper:models --write` through `php:executing-commands`) and commit any resulting diff.
+`php artisan ide-helper:models --write` through `code:executing-commands`) and commit any resulting diff.
 
 ### E2E (only in projects with an E2E suite)
 
 Run the E2E suite: `task e2e:docker:test`, or the project's equivalent (e.g. a `test:e2e` package
-script run through `php:executing-commands`).
+script run through `code:executing-commands`).
 
 ```bash
 task e2e:docker:test     # what CI runs, against the running stack

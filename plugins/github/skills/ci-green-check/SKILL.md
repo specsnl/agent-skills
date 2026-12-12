@@ -17,7 +17,7 @@ the stack:
 - **PHP** (a `composer.json` exists at the repo root) → invoke the `php-checks` skill from the `php`
   plugin for environment setup and the exact tool commands, then come back here for Steps 4–6.
 - **Go** (a `go.mod` exists) → there is no separate skill: derive the commands as below, and run them
-  through the "Go" section of the `code:executing-commands` skill (the `go-builder` service of the Specs Go
+  through the Go reference of the `code:executing-commands` skill (the `go-builder` service of the Specs Go
   template). Specs Go projects gate on `task checkall` (`tidy:check`, `lint`, `test`, `release:check`,
   `md:check`); elsewhere the workflow typically runs `go mod tidy -diff`, `go vet ./...`,
   `golangci-lint run` and `go test -race ./...`. Auto-fix lint and format issues with `task lint:fix` /

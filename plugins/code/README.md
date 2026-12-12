@@ -35,8 +35,8 @@ changed — no content should be altered.
 
 **executing-commands**:  
 REQUIRED before running any project command, in any stack. Decides how each command runs: a project task,
-the Taskfile's Compose wrapper, Docker Compose, a pinned `docker run`, or as a last resort the host. Maps the
-Specs task names to the project's own equivalents, detects the Node package manager (npm, pnpm, yarn) with
-its command map, and covers Go projects (the `go-builder` service of the Specs Go template, the `golang`
-image, the Go caches and toolchain pins). PHP projects add the `executing-commands` skill of the `php`
-plugin on top of it.
+the Taskfile's Compose wrapper, Docker Compose, a pinned `docker run`, or as a last resort the host, and maps
+the Specs task names to the project's own equivalents. The stack specifics live in its references:
+`references/php.md` (the `php` service, the Specsnl PHP images and `fixuid`, Composer credentials, the
+Laravel template's tasks), `references/go.md` (the Go template's tasks and services, the `golang` image, the
+Go caches and toolchain) and `references/node.md` (npm, pnpm or yarn detection and the command map).

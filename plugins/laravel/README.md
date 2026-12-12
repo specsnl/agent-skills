@@ -6,8 +6,8 @@ All Specs Laravel related skills, instructions, commands/prompts are located in 
 
 Claude: `claude plugin install laravel@specs`
 
-The PHP-generic `executing-commands` and `php-checks` skills live in the [`php@specs`](../php/README.md)
-plugin (`claude plugin install php@specs`), on top of the cross-language `executing-commands` skill of the
+The PHP-generic `php-checks` skill lives in the [`php@specs`](../php/README.md) plugin
+(`claude plugin install php@specs`), and the `executing-commands` skill (with its PHP reference) in the
 [`code@specs`](../code/README.md) plugin. Dependency updates are the `update-project` skill of the
 [`deps@specs`](../deps/README.md) plugin (`claude plugin install deps@specs`).
 
