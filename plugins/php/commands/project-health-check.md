@@ -10,8 +10,8 @@ description: >
 
 Give a complete picture of a PHP project's dependencies — what is vulnerable, what is outdated, what a major upgrade
 would take, and which dependencies can go — **without changing the project**. It is the deep dive behind the short
-audit overview at the end of `/php:update-project` (Phase 10). The two stay separate: this command never runs an
-update, and `update-project` never repeats this analysis.
+audit overview at the end of `/deps:update-project` (its "Final Checks" phase). The two stay separate: this command
+never runs an update, and `update-project` never repeats this analysis.
 
 Every phase covers **both** ecosystems: Composer and the Node packages (when there is a `package.json`).
 
@@ -26,11 +26,12 @@ Every phase covers **both** ecosystems: Composer and the Node packages (when the
   to a scratch directory outside the project (`mktemp -d`). After every command that resolves dependencies, compare
   them with the copies. If one changed, restore it from the copy (which holds the user's uncommitted edits too) and
   record which command changed it.
-- **Commands.** Invoke the `executing-commands` skill before running any project command, and run every command
+- **Commands.** Invoke the `php:executing-commands` skill (on top of `code:executing-commands`) before running any
+  project command, and run every command
   through its tiers: a project task first, then the containers, the host only as a last resort. The analysis tools of
   Phase 4 run through the docker tiers too, without being added to the project.
 - **Node package manager.** Detect `<pm>` (npm, pnpm or yarn) as described in the "Node package manager" section of
-  `executing-commands`, and use its column of the command map. A Bun project skips the Node parts and says so in the
+  `code:executing-commands`, and use its column of the command map. A Bun project skips the Node parts and says so in the
   report.
 - **Never dead-end.** Follow the `autonomous-execution` skill of the `code` plugin. A check that can't run (no
   network, missing credentials for a private repository, a tool that fails) is skipped: continue with the rest, and
@@ -41,9 +42,14 @@ Every phase covers **both** ecosystems: Composer and the Node packages (when the
 
 A clean working tree is not required: nothing is committed.
 
-1. **Project detection.** Run steps 1–4 and 7 of the `update-project` Phase 0 ("Project Detection", in
-   `update-project.md` next to this file): Specs project or not, framework, library or application, frontend and
-   `<pm>`, and the Taskfile.
+1. **Project detection.** Run the "Project Detection" phase of the `deps:update-project` skill
+   (`plugins/deps/skills/update-project/SKILL.md`) for the ecosystems, the Specs project check and the Taskfile, with
+   the "Detect" sections of its Composer and Node layers (`references/composer.md`, `references/node.md`): Specs
+   project or not, framework, library or application, frontend and `<pm>`, and the Taskfile.
+   When the `deps` plugin isn't installed, detect them directly: a Specs project uses `ghcr.io/specsnl/*` images,
+   has a `specsnl` GitHub remote, or a Taskfile with `composer:*` and `dc:run:*`; the framework is
+   `laravel/framework` or `symfony/framework-bundle` in `require`; a library has `"type": "library"` or no committed
+   `composer.lock`; `<pm>` follows `packageManager`, then the lock file; the tasks come from `task --list`.
 2. **Lock file sync.** Warn when a lock file is out of sync with its manifest, and continue with the lock file as it
    is:
     - Composer: `composer validate --no-check-publish` reports "The lock file is not up to date".
@@ -52,11 +58,11 @@ A clean working tree is not required: nothing is committed.
 3. **Installed dependencies.** The Composer commands below use `--locked`, so they don't need `vendor/`. A library
    without any `composer.lock` (not even an untracked one) gets one from `composer install`: like `vendor/`, it is
    untracked state. Delete it at the end when this run created it, and note in the report that the library's versions
-   are the latest its constraints allow today. When `node_modules/` is missing, run `<pm>`'s frozen install (`<pm>`'s "install (CI, frozen)" in `executing-commands`).
+   are the latest its constraints allow today. When `node_modules/` is missing, run `<pm>`'s frozen install (`<pm>`'s "install (CI, frozen)" in `code:executing-commands`).
    When that fails, compare against the registry instead (see Phase 2) and record it.
 4. **Record the platform:**
     - **PHP:** `config.platform.php` and `require.php` of `composer.json`, and the runtime PHP of the image or container
-      the commands run in (`php --version` through `executing-commands`). Note when they disagree.
+      the commands run in (`php --version` through `php:executing-commands`). Note when they disagree.
     - **Node:** `engines.node`, `.nvmrc` / `.node-version`, and the runtime `node --version`. Note `<pm>` and its
       version (`packageManager`).
     - **Framework:** `laravel/framework`, `symfony/framework-bundle` (or the `symfony/*` packages) and their locked
@@ -75,7 +81,7 @@ Summarize these findings in the conversation and continue; don't wait for a repl
     - whether it is a **direct** or a **transitive** dependency (`composer why <package> --locked`; `npm explain`,
       `pnpm why`, `yarn why`), and through which direct dependency it comes in,
     - whether a fixed version exists **inside the current constraints**. If it does, the fix is "run
-      `/php:update-project`". If not, the fix is a constraint change or a major upgrade: add the package (or the
+      `/deps:update-project`". If not, the fix is a constraint change or a major upgrade: add the package (or the
       direct dependency that pins it) to the Phase 3 candidates with the "security" priority.
 
 Composer 2.9+ refuses to install versions with known advisories by default (`policy.advisories.block`). When a
@@ -84,7 +90,7 @@ resolution in a later phase fails on an advisory, that is a security finding too
 ## Phase 2 --- Minor and Patch Updates
 
 List what is available within the current major. The recommendation for all of them is the same — "run
-`/php:update-project`" — so there is no per-package analysis here.
+`/deps:update-project`" — so there is no per-package analysis here.
 
 1. **Composer:** `composer outdated --locked --direct --minor-only` (minor and patch updates).
 2. **Node:** `<pm>`'s outdated (`npm outdated --json`, `pnpm outdated --format json`, `yarn outdated --json`) for the
@@ -215,7 +221,7 @@ each, report:
 
 - its **usage footprint** (as in Phase 3, step 2),
 - whether it is **unused** (zero references). Optionally confirm this with a tool run through the docker tiers of
-  `executing-commands`, without adding it to the project:
+  `code:executing-commands`, without adding it to the project:
   - **PHP:** `shipmonk/composer-dependency-analyser` or `icanhazstring/composer-unused`, installed in a scratch
       directory inside the container (e.g. `composer --working-dir=/tmp/tools require --dev <tool>`, then run
       `/tmp/tools/vendor/bin/<tool>` from the project). Both need an installed `vendor/`: when there is none, skip
@@ -236,13 +242,13 @@ Cheap extra checks. Each one is optional: skip it when it can't run, and say so.
 - **End-of-life status** of PHP, the framework and Node, from the endoflife.date API (the source the
   `docker:php-images` skill uses): `https://endoflife.date/api/v1/products/<product>/` with `php`, `laravel`,
   `symfony` and `nodejs`. Report the active-support and security-support end dates of the versions in use.
-- **Abandoned and deprecated packages** that weren't covered in Phase 3 or 4, including `ilyes512/*` packages that
-  have a `specsnl/*` replacement (as in `update-project` Phase 4; `update-project` migrates them).
-- **Staleness.** Report, without changing anything, what `update-project` would bump: Docker images (Phase 7),
-  GitHub Actions and runner images (Phase 8). Use the detection and version rules of those phases in
-  `update-project.md`; don't duplicate them here.
-- **Dependabot coverage gaps:** the inventory of `update-project` Phase 9, step 2 and 3, reported only. List the
-  vendored, prebuilt bundles step 2 leaves out separately, not as gaps.
+- **Abandoned and deprecated packages** that weren't covered in Phase 3 or 4.
+- **Staleness.** Report, without changing anything, what `deps:update-project` would bump: Docker images and pinned
+  tool versions (its "Docker Images and Pinned Tool Versions" phase, with the image rules of its Composer layer), and
+  GitHub Actions and runner images (its "GitHub Actions Updates" phase). Use the detection and version rules of those
+  phases in `plugins/deps/skills/update-project/SKILL.md`; don't duplicate them here.
+- **Dependabot coverage gaps:** the inventory of the "Dependabot Coverage" phase of `deps:update-project`, steps 2
+  and 3, reported only. List the vendored, prebuilt bundles step 2 leaves out separately, not as gaps.
 
 ## Report
 
@@ -281,7 +287,7 @@ PHP <platform> (runtime <version>), <framework> <version>, Node <version>, <pm> 
 ### Composer
 ### Node
 
-## 4. Minor and patch updates (→ `/php:update-project`)
+## 4. Minor and patch updates (→ `/deps:update-project`)
 ### Composer
 ### Node
 
@@ -291,7 +297,7 @@ EOL status, abandoned packages, staleness, Dependabot coverage, lock file sync, 
 ## Decisions and skipped checks
 
 ## Suggested next steps
-- Run `/php:update-project` for the security fixes within constraints and the minor/patch updates.
+- Run `/deps:update-project` for the security fixes within constraints and the minor/patch updates.
 - One suggested issue per upgrade group: title, scope, phased path, effort.
 ```
 

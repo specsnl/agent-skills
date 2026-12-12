@@ -11,11 +11,12 @@ Claude: `claude plugin install php@specs`
 ## Skills
 
 **executing-commands**:  
-REQUIRED: Execute this skill before running ANY project commands (composer, npm/pnpm/yarn, php, docker,
-etc.). It decides how each command runs in this project: a project task, the Taskfile's Compose wrapper,
-Docker Compose, a pinned `docker run`, or (last resort) the host. It also detects the project's Node
-package manager. Do not run composer, the Node package manager, node or php directly on the host while a
-container route exists.
+REQUIRED: Execute this skill before running ANY project commands in a PHP project (composer, npm/pnpm/yarn,
+php, artisan, docker, etc.). It is the PHP layer of the `executing-commands` skill of the `code` plugin, which
+decides how each command runs (a project task, the Taskfile's Compose wrapper, Docker Compose, a pinned
+`docker run`, or as a last resort the host) and detects the Node package manager. This skill adds the PHP
+specifics: the `php` service, the Specsnl PHP images, `fixuid`, Composer credentials and the Specs Laravel
+template's tasks.
 
 **php-checks**:  
 Prepare the environment and run the PHP quality tools of a project locally — code style
@@ -37,9 +38,8 @@ blockers, replacements, suggested upgrade groups) and dependency reduction. Writ
 Claude: `/php:project-health-check`
 
 **update-project**:  
-Update dependencies of PHP projects using isolated commits: Composer, frontend dependencies, Docker
-images, GitHub Actions and runner images, and Dependabot coverage. Specs projects additionally get
-the Specs conventions (Taskfile targets, the `ilyes512` → `specsnl` package migration, Specsnl image
-naming).
+Alias of the `update-project` skill of the [`deps@specs`](../deps/README.md) plugin, which updates the
+dependencies of PHP, Go and Node projects in isolated commits. Kept so `/php:update-project` keeps
+working; prefer `/deps:update-project`.
 
-Claude: `/update-project`
+Claude: `/php:update-project`
