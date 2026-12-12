@@ -19,6 +19,11 @@
             "description": "A PHP-specific plugin for Specs"
         },
         {
+            "name": "deps",
+            "source": "./plugins/deps",
+            "description": "A Specs plugin for updating project dependencies across stacks (PHP, Go, Node, Docker, GitHub Actions)"
+        },
+        {
             "name": "docker",
             "source": "./plugins/docker",
             "description": "A Specs Docker specific plugin"
