@@ -45,7 +45,8 @@ fight over the same tables. For example Prettier (a `prettier` dependency or a `
 and markdown not excluded in `.prettierignore`) also aligns tables: run the project's format script
 (e.g. `<pm> run format`) or `prettier --write` on the changed `.md` files. Look for it in the
 `package.json` and composer scripts, `Makefile` targets and the CI workflows. Run it the way the
-project runs its tools (in PHP projects: through the `executing-commands` skill of the `php` plugin).
+project runs its tools (through the `code:executing-commands` skill, and `php:executing-commands` in PHP
+projects).
 
 ### Fallback — no task and no formatter
 

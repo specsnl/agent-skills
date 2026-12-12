@@ -16,6 +16,12 @@ the stack:
 
 - **PHP** (a `composer.json` exists at the repo root) → invoke the `php-checks` skill from the `php`
   plugin for environment setup and the exact tool commands, then come back here for Steps 4–6.
+- **Go** (a `go.mod` exists) → there is no separate skill: derive the commands as below, and run them
+  through the "Go" section of the `code:executing-commands` skill (the `go-builder` service of the Specs Go
+  template). Specs Go projects gate on `task checkall` (`tidy:check`, `lint`, `test`, `release:check`,
+  `md:check`); elsewhere the workflow typically runs `go mod tidy -diff`, `go vet ./...`,
+  `golangci-lint run` and `go test -race ./...`. Auto-fix lint and format issues with `task lint:fix` /
+  `task fmt` (or `golangci-lint run --fix` / `golangci-lint fmt`).
 - **Anything else** → derive the commands from the Taskfile and the workflow steps you discovered in
   Step 1, following the runner rules in Step 3.
 
@@ -47,8 +53,8 @@ task --version 2>/dev/null || echo "task not installed"
 ```
 
 If a Taskfile exists but `task` is not installed, read the definition of each task you need and run
-the commands it would run, the same way it runs them (in PHP repositories: through the tiers of the
-`executing-commands` skill, which reproduce a task's Docker Compose call). Recommend installing `task`
+the commands it would run, the same way it runs them (through the tiers of the `code:executing-commands`
+skill, which reproduce a task's Docker Compose call). Recommend installing `task`
 in the report (`brew install go-task/tap/go-task` on macOS). If there is no Taskfile, run the
 workflow's commands directly.
 

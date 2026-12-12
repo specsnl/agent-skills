@@ -131,12 +131,12 @@ reuse the spec and branch extra assertions on `test.info().project.name`.
 ## Phase 4 — CI job
 
 `<pm>` is the project's Node package manager (npm, pnpm or yarn), detected as described in the "Node
-package manager" section of the `executing-commands` skill (`php` plugin). Never assume npm.
+package manager" section of the `code:executing-commands` skill (`code` plugin). Never assume npm.
 
 Specs projects run E2E through Docker and Task, against the real stack — not `artisan serve`. Add a
 job to the existing CI workflow that mirrors `.taskfiles/Taskfile.e2e.yml`. The task names below are
 the Specs template's; in other projects use their equivalents (see "Specs task names and project
-equivalents" in `executing-commands`), and name the commands that actually ran in the workflow and
+equivalents" in `code:executing-commands`), and name the commands that actually ran in the workflow and
 the report.
 
 1. Install Task (`go-task/setup-task`), create `auth.json` from `COMPOSER_AUTH_JSON`, warm the package

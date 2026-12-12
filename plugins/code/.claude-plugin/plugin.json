@@ -1,7 +1,7 @@
 {
     "name": "code",
     "description": "A Specs plugin with cross-language code authoring conventions",
-    "version": "0.0.8",
+    "version": "0.0.9",
     "author": {
         "name": "Specsnl Team",
         "email": "info@specs.nl",

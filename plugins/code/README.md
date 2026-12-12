@@ -32,3 +32,11 @@ Prefers the project's own task (`task md:fix-tables` / `task md:fixstyle` in Spe
 markdown formatter (e.g. Prettier), and falls back to running `markdown-table-formatter` via Docker
 when the project has neither. Always review the diff afterwards to confirm only whitespace/padding
 changed — no content should be altered.
+
+**executing-commands**:  
+REQUIRED before running any project command, in any stack. Decides how each command runs: a project task,
+the Taskfile's Compose wrapper, Docker Compose, a pinned `docker run`, or as a last resort the host. Maps the
+Specs task names to the project's own equivalents, detects the Node package manager (npm, pnpm, yarn) with
+its command map, and covers Go projects (the `go-builder` service of the Specs Go template, the `golang`
+image, the Go caches and toolchain pins). PHP projects add the `executing-commands` skill of the `php`
+plugin on top of it.
