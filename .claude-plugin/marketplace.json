@@ -21,7 +21,7 @@
         {
             "name": "deps",
             "source": "./plugins/deps",
-            "description": "A Specs plugin for updating project dependencies across stacks (PHP, Go, Node, Docker, GitHub Actions)"
+            "description": "A Specs plugin for updating and analysing project dependencies across stacks (PHP, Go, Node, Docker, GitHub Actions)"
         },
         {
             "name": "docker",

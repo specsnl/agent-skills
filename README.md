@@ -12,18 +12,18 @@ The marketplace namespace is `specs`. So after adding this marketplace you will 
 
 ## Plugins
 
-| Plugin Name        | Description                                                                                                    |
-|--------------------|----------------------------------------------------------------------------------------------------------------|
-| laravel@specs      | A Specs Laravel specific plugin                                                                                |
-| php@specs          | A PHP-specific plugin for Specs                                                                                |
-| deps@specs         | A Specs plugin for updating project dependencies across stacks (PHP, Go, Node, Docker, GitHub Actions)         |
-| docker@specs       | A Specs Docker specific plugin                                                                                 |
-| linear@specs       | A Specs plugin for creating Linear issues from raw client input                                                |
-| code@specs         | A Specs plugin with cross-language code authoring conventions                                                  |
-| github@specs       | A GitHub-specific plugin for Specs                                                                             |
-| herdr@specs        | A Specs plugin for driving the Herdr app and herdr-core (hc)                                                   |
-| git-workflow@specs | Atomic-commit Git workflow skills: amend/fixup, conflict resolution, reflog undo, bisect debugging             |
-| gh-stack@specs     | Manages stacked PRs and splits multi-part work into reviewable branches with the gh-stack GitHub CLI extension |
+| Plugin Name        | Description                                                                                                          |
+|--------------------|----------------------------------------------------------------------------------------------------------------------|
+| laravel@specs      | A Specs Laravel specific plugin                                                                                      |
+| php@specs          | A PHP-specific plugin for Specs                                                                                      |
+| deps@specs         | A Specs plugin for updating and analysing project dependencies across stacks (PHP, Go, Node, Docker, GitHub Actions) |
+| docker@specs       | A Specs Docker specific plugin                                                                                       |
+| linear@specs       | A Specs plugin for creating Linear issues from raw client input                                                      |
+| code@specs         | A Specs plugin with cross-language code authoring conventions                                                        |
+| github@specs       | A GitHub-specific plugin for Specs                                                                                   |
+| herdr@specs        | A Specs plugin for driving the Herdr app and herdr-core (hc)                                                         |
+| git-workflow@specs | Atomic-commit Git workflow skills: amend/fixup, conflict resolution, reflog undo, bisect debugging                   |
+| gh-stack@specs     | Manages stacked PRs and splits multi-part work into reviewable branches with the gh-stack GitHub CLI extension       |
 
 ## Reference these plugins from another marketplace
 
