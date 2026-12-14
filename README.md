@@ -18,7 +18,7 @@ The marketplace namespace is `specs`. So after adding this marketplace you will 
 | php@specs          | A PHP-specific plugin for Specs                                                                                      |
 | deps@specs         | A Specs plugin for updating and analysing project dependencies across stacks (PHP, Go, Node, Docker, GitHub Actions) |
 | docker@specs       | A Specs Docker specific plugin                                                                                       |
-| linear@specs       | A Specs plugin for creating Linear issues from raw client input                                                      |
+| linear@specs       | A Specs plugin for creating Linear issues from raw client input and completing Linear milestones end-to-end          |
 | code@specs         | A Specs plugin with cross-language code authoring conventions                                                        |
 | github@specs       | A GitHub-specific plugin for Specs                                                                                   |
 | herdr@specs        | A Specs plugin for driving the Herdr app and herdr-core (hc)                                                         |

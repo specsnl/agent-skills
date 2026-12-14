@@ -1,7 +1,7 @@
 {
     "name": "linear",
-    "description": "A Specs plugin for creating Linear issues from raw client input",
-    "version": "0.0.7",
+    "description": "A Specs plugin for creating Linear issues from raw client input and completing Linear milestones end-to-end",
+    "version": "0.0.8",
     "author": {
         "name": "Specsnl Team",
         "email": "info@specs.nl",
@@ -12,6 +12,7 @@
     "keywords": [
         "linear",
         "intake",
+        "milestone",
         "specs",
         "plugin"
     ]

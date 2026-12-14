@@ -31,7 +31,7 @@
         {
             "name": "linear",
             "source": "./plugins/linear",
-            "description": "A Specs plugin for creating Linear issues from raw client input"
+            "description": "A Specs plugin for creating Linear issues from raw client input and completing Linear milestones end-to-end"
         },
         {
             "name": "code",
