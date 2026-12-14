@@ -43,6 +43,25 @@ resolution, a guardrail skip (skip the affected part, continue with the rest, re
 fallback. Every question needs an autonomous default written next to it. Follow and reference the
 `code:autonomous-execution` skill (`plugins/code/skills/autonomous-execution/SKILL.md`).
 
+## Deprecating and removing skills and commands
+
+Never delete a skill or command that has been released without a deprecation period: other projects' CLAUDE.md
+files, other skills and users' habits still name it.
+
+1. **Ship the replacement first**, and point every reference in this repo at it in the same change (skills,
+   commands, READMEs).
+2. **Turn the old one into a thin alias** under its old name. Its `description` says "Alias of `<plugin>:<name>`"
+   and stays short, so it doesn't compete with the replacement when Claude picks a skill. The body only invokes the
+   replacement, plus a fallback for when the replacement's plugin isn't installed: a minimal way to carry on and a
+   recommendation to install the plugin, never a dead end. Mark it as an alias in the plugin README.
+3. **Open an issue for the removal** that lists the aliases, their replacements and what to check before removing
+   them, and link it from the plugin README. Give commands that users type a longer period than skills that only
+   Claude invokes.
+4. **Remove** the directory and its README entry, search the repo for the old name, and bump the plugin's minor
+   version by hand (a removal is a breaking change). When the whole plugin goes, also remove its
+   `.claude-plugin/marketplace.json` entry and root README row, and run `general:sync-public-plugins` so the private
+   marketplace drops it too.
+
 ## Formatting tables
 
 After editing any markdown table in this repo, use the
