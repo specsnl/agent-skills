@@ -4,13 +4,19 @@ The PHP support of these plugins now lives in cross-language skills with a PHP r
 `code:executing-commands`, `github:ci-green-check`, `deps:update-project` and `deps:project-health-check`. They work
 for any PHP project — Laravel and Symfony apps, Composer packages, plain-PHP services — and follow the Specs
 conventions (Taskfile, `ghcr.io/specsnl/*` images) in Specs projects. This plugin keeps the old names as aliases, so
-existing commands, skills and prompts keep working.
+existing commands, skills and prompts keep working. The aliases will be removed in a later release
+([#105](https://github.com/specsnl/agent-skills/issues/105)); prefer the new names.
 
 ## Installation
 
 Claude: `claude plugin install php@specs`
 
 ## Skills
+
+**executing-commands**:  
+Alias of the `executing-commands` skill and its PHP reference in the [`code@specs`](../code/README.md) plugin, which
+decides how project commands run (a project task, the Compose wrapper, Docker Compose, a pinned `docker run`, or the
+host). Kept so skills and CLAUDE.md files that name `php:executing-commands` keep working.
 
 **php-checks**:  
 Alias of the PHP reference of the `ci-green-check` skill in the [`github@specs`](../github/README.md) plugin,
