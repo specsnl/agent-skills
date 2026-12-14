@@ -1,0 +1,22 @@
+{
+    "name": "deps",
+    "description": "A Specs plugin for updating and analysing project dependencies across stacks (PHP, Go, Node, Docker, GitHub Actions)",
+    "version": "0.0.1",
+    "author": {
+        "name": "Specsnl Team",
+        "email": "info@specs.nl",
+        "url": "https://github.com/specsnl"
+    },
+    "repository": "specsnl/agent-skills",
+    "license": "MIT",
+    "keywords": [
+        "dependencies",
+        "updates",
+        "composer",
+        "go",
+        "docker",
+        "github-actions",
+        "specs",
+        "plugin"
+    ]
+}

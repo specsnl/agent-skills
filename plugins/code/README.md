@@ -32,3 +32,11 @@ Prefers the project's own task (`task md:fix-tables` / `task md:fixstyle` in Spe
 markdown formatter (e.g. Prettier), and falls back to running `markdown-table-formatter` via Docker
 when the project has neither. Always review the diff afterwards to confirm only whitespace/padding
 changed — no content should be altered.
+
+**executing-commands**:  
+REQUIRED before running any project command, in any stack. Decides how each command runs: a project task,
+the Taskfile's Compose wrapper, Docker Compose, a pinned `docker run`, or as a last resort the host, and maps
+the Specs task names to the project's own equivalents. The stack specifics live in its references:
+`references/php.md` (the `php` service, the Specsnl PHP images and `fixuid`, Composer credentials, the
+Laravel template's tasks), `references/go.md` (the Go template's tasks and services, the `golang` image, the
+Go caches and toolchain) and `references/node.md` (npm, pnpm or yarn detection and the command map).

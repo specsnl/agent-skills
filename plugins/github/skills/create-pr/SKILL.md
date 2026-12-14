@@ -56,7 +56,7 @@ Report:
 ## Phase 2 — Run CI checks locally
 
 Invoke the `ci-green-check` skill — it runs whatever checks are discovered in Phase 1 that can run
-locally, and hands off to `php-checks` (from the `php` plugin) in PHP projects.
+locally, with its PHP or Go reference in those projects.
 
 If a check fails, run `ci-green-check`'s fix loop first. Never weaken a check to get it green. When
 checks still fail after that, continue with the PR as a **draft** (`gh pr create --draft`) and list
