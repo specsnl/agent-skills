@@ -36,6 +36,13 @@ Claude Code prefers the `plugin.json` value and `claude plugin validate` flags a
 pre-commit hook and the `Bump plugin version` workflow bump the patch version through `.githooks/bump-versions.sh`
 whenever a plugin changes, so don't bump it by hand unless you want a minor or major release.
 
+## The private marketplace mirrors this one
+
+The private `specs-private` marketplace (`specsnl/agent-skills-private`) lists every plugin of this marketplace as a
+remote entry. Version bumps and other changes inside a plugin reach it without any action. After merging a change
+that adds, removes or renames a plugin, or changes a plugin's description, run the `general:sync-public-plugins`
+skill (`task marketplace:sync`) in `specsnl/agent-skills-private`.
+
 ## Skills and commands never dead-end
 
 New and changed skills and commands must not end in "stop and ask" or "abort". Every stop needs an explicit
@@ -59,8 +66,7 @@ files, other skills and users' habits still name it.
    Claude invokes.
 4. **Remove** the directory and its README entry, search the repo for the old name, and bump the plugin's minor
    version by hand (a removal is a breaking change). When the whole plugin goes, also remove its
-   `.claude-plugin/marketplace.json` entry and root README row, and run `general:sync-public-plugins` so the private
-   marketplace drops it too.
+   `.claude-plugin/marketplace.json` entry and root README row, and sync the private marketplace (see above).
 
 ## Formatting tables
 
