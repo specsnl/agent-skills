@@ -110,7 +110,7 @@ PR body bullet: `Updated Composer dependencies`.
 - The version of a Specsnl PHP image comes from the GitHub Releases of `specsnl/php<major><minor>`. Never move it to
   another PHP minor or major version: a PHP upgrade is a project of its own.
 
-## Audit and outdated (Phase 7)
+## Audit and outdated (Phase 8)
 
 1. Run `composer audit` (`task composer:cmd:audit` in Specs projects) and summarize the results.
 2. Run `composer outdated --direct --major-only` (`task composer:cmd:outdated -- --direct --major-only` in Specs

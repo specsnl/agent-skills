@@ -84,7 +84,7 @@ endoflife.date lists which majors are LTS (`https://endoflife.date/api/v1/produc
 Node major elsewhere (`.nvmrc`, `.node-version`, `engines.node`, `node-version` in the workflows), keep the image on
 that major and report the newer LTS major instead.
 
-## Audit and outdated (Phase 7)
+## Audit and outdated (Phase 8)
 
 Run `<pm>`'s audit (`task <pm>:cmd:audit` in Specs projects, otherwise e.g. `pnpm audit` or
 `yarn npm audit --all --recursive`) and summarize the results.

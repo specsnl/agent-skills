@@ -3,7 +3,8 @@ name: update-project
 description: >
     Update the dependencies of a project in isolated commits and open one pull request: the language dependencies
     (Composer, Go modules, Node packages), the Go and Node package manager versions, Docker images and pinned tool
-    versions, GitHub Actions and runner images, and the Dependabot coverage. Works for PHP, Go and Node projects
+    versions, GitHub Actions and runner images, the Dependabot coverage and the copyright year. Works for PHP, Go
+    and Node projects
     (and combinations) and for repositories that build a Docker image (one commit per base image or tool, with
     their checksums), and follows the Specs templates and conventions in Specs projects. Use when asked to update
     a project's dependencies, e.g. "/update-project", "update the dependencies", "run the vendor updates",
@@ -37,6 +38,7 @@ A phase or step that does not apply to the project (according to Phase 0) is ski
 | `github:create-commit`      | `git commit` with the user's git identity as author and committer, without AI trailers.                                                                                         |
 | `github:create-pr`          | Push the branch and run `gh pr create --base <default>` with the title and body from [Final State](#final-state).                                                               |
 | `code:autonomous-execution` | The [Failure handling](#failure-handling) rules below.                                                                                                                          |
+| `docker:php-images`         | Only for a Specsnl PHP image repository: the generic rules of the [Docker image](references/docker-image.md) layer, without the PHP-specific pins it lists.                     |
 
 Recommend installing a missing plugin in the result (`claude plugin install <plugin>@specs`).
 
@@ -95,7 +97,8 @@ checks and `git ls-files` (which skips untracked directories like `vendor/` and 
 
    Then run the "Detect" section of the [Docker image](references/docker-image.md) layer when the repository tracks a
    Dockerfile. In a Docker image project, the manifests a Dockerfile copies into the image are updated too, in their
-   own directory. A Specsnl PHP image repository (`php<NN>`) is handed over to `/docker:update-php-images`.
+   own directory. A Specsnl PHP image repository (`php<NN>`) also follows the "Updating the images" section of the
+   `docker:php-images` skill.
 2. **Specs project or not.** The project is a Specs project when any of these holds:
     - It uses `ghcr.io/specsnl/*` images (in a Dockerfile, a Compose file or a workflow), or `specsnl/*` actions
     (e.g. `specsnl/github-actions/...`) in its workflows.
@@ -303,6 +306,9 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
         - `api.github.com/repos/<owner>/<repo>/releases/latest` → the same `gh api` call
         - `www.npmjs.com/package/<name>` → `https://registry.npmjs.org/<name>/latest` (`.version`)
         - `pypi.org/project/<name>` → `https://pypi.org/pypi/<name>/json` (`.info.version`)
+        - `pecl.php.net/package/<name>` → `https://pecl.php.net/rest/r/<name>/allreleases.xml` (every release with
+          its stability, newest first; see "Compatibility with the runtime" in the
+          [Docker image](references/docker-image.md#compatibility-with-the-runtime) layer for the PHP requirement)
         - any other page (e.g. a download directory such as `download.docker.com/linux/static/stable/`) → fetch it
           and read the newest stable version from it
     2. **Docker Hub images** (no registry host, or `docker.io`; e.g. `mysql`, `redis`, `axllent/mailpit`): the
@@ -313,7 +319,7 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
        sources above: list the tags with `crane` through a pinned `docker run`:
        `docker run --rm gcr.io/go-containerregistry/crane:<version> ls <registry>/<repository>` (`<version>`: the
        latest release of `google/go-containerregistry`).
-    5. An `ARG` pin without a version-source comment is not bumped: list it in the Phase 7 summary as "not checked
+    5. An `ARG` pin without a version-source comment is not bumped: list it in the Phase 8 summary as "not checked
        (no version source)".
 3. **Pick the version.** The latest stable version (no `rc`, `beta`, `alpha`, `dev`, `nightly` or `preview`) that
    matches the current **flavour** and **precision** of the pin: keep suffixes such as `-alpine`, `-trixie`,
@@ -473,10 +479,22 @@ phase.
 
 On failure, isolate this phase (see [Failure handling](#failure-handling)).
 
-## Phase 7 --- Final Checks
+## Phase 7 --- Copyright Year
 
-Phase 7 is informational only — findings here do not block the PR. Create the PR first (see Final
-State below), then report the Phase 7 summary to the user.
+Only for a license file with a copyright year in the repository root (`LICENSE`, `LICENSE.md`, `LICENSE.txt` or
+`COPYING`, as tracked by git). Skip this phase when there is none, or when it has no year.
+
+1. Find the copyright line(s) the project owns, e.g. `Copyright (c) 2024 <owner>` or `Copyright 2020-2025 <owner>`.
+   Leave lines of third parties alone (a vendored notice, a second copyright holder listed below the project's own).
+2. When the last year isn't the current year:
+    - a single year becomes the current year (`2024` → `2026`);
+    - a range gets the current year as its end (`2020-2025` → `2020-2026`).
+3. Commit only the license file. Commit message: `<type>: Updated the copyright year`. No change: skip the commit.
+
+## Phase 8 --- Final Checks
+
+Phase 8 is informational only — findings here do not block the PR. Create the PR first (see Final
+State below), then report the Phase 8 summary to the user.
 
 1. Run the "Audit and outdated" section of each layer (security audits and the major updates of the direct
 dependencies), create a summary of the results, and suggest to the user to fix the issues and do the major updates
@@ -506,6 +524,7 @@ side-effect changes were committed separately per the Commit Strategy):
     3. GitHub Actions versions
     4. GitHub Actions runner images
     5. Dependabot configuration
+    6. Copyright year
 - Branch: `vendor-updates`, or the suffixed name chosen in Phase 1 step 3.
 - Based on the chosen source from Phase 1 step 2 (latest `origin/<default>` by default, or local `<default>` if
 selected).
@@ -545,6 +564,7 @@ selected).
   - Updated GitHub Actions versions
   - Updated GitHub Actions runner images
   - Added missing resources to the Dependabot configuration
+  - Updated the copyright year
 
   ## Decisions and skipped steps
   - Skipped the pnpm dependencies (Phase 3): `pnpm run build` failed with <error>
