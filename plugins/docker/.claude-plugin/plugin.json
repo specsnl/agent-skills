@@ -1,7 +1,7 @@
 {
     "name": "docker",
     "description": "A Specs Docker specific plugin",
-    "version": "0.0.12",
+    "version": "0.0.13",
     "author": {
         "name": "Specsnl Team",
         "email": "info@specs.nl",

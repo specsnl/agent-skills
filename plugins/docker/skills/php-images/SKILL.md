@@ -1,8 +1,8 @@
 ---
 description: |
     Use this skill when working with Specsnl PHP Docker images. It covers what the images are, their repository
-    structure and variants, which PHP versions are maintained, and how to locate sibling images both on GitHub
-    and locally.
+    structure and variants, the PHP-specific rules for updating their pins, which PHP versions are maintained, and
+    how to locate sibling images both on GitHub and locally.
 name: php-images
 ---
 
@@ -107,6 +107,39 @@ The repositories are kept as similar as possible, but each PHP version may diffe
   end-of-life; its README explains why. Never remove such a workaround as a cleanup.
 - **Extension and tool versions**: an `ARG` version can be lower in an older repository because newer releases
   dropped support for that PHP version (e.g. Xdebug 3.1.x is the last series supporting PHP 7.4).
+
+## Updating the images
+
+The dependencies of a PHP image repository are updated with `/deps:update-project` (the `deps` plugin). The Docker
+image layer of that skill (its `references/docker-image.md`) carries the generic rules: the
+template, one commit per item, the runtime compatibility, the Node.js LTS major and the build checks. This section
+lists what is specific to these repositories; apply it on top of the layer. **The runtime is PHP
+`<major>.<minor>`**, read from the repository name (`php85` → `8.5`) and confirmed by the `FROM ... AS runtime` line.
+Never move it to another minor or major, never change the Debian release of a tag, and keep the version-specific
+workarounds (see [Differences between the versions](#differences-between-the-versions)).
+
+| Pin                                                                                                                                                                                                                                 | Where it is edited                              | Source and rules                                                                                                                                                                                                                                                                                                                                                                                                                | Commit                                                                                            |
+|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
+| **PHP base images** (`AS runtime`): `php:<x.y.z>-fpm-<debian>`, `php:<x.y.z>-apache-<debian>`, `dunglas/frankenphp:<v>-php<x.y.z>-<debian>`                                                                                         | the `FROM` line of every `<variant>/Dockerfile` | Docker Hub; only patch releases of the `<major>.<minor>` series with the same Debian release (an end-of-life series usually has none). FrankenPHP: prefer the tag with the same PHP patch as the `php` image; otherwise the newest of the series, with the mismatch recorded.                                                                                                                                                   | one commit for all variants: `Updated PHP to <x.y.z>` (with the FrankenPHP version when it moved) |
+| **php-extension-installer** (`AS php_extension_installer`) and **Composer** (`composer/composer:<v>-bin`, `AS composer`)                                                                                                            | the `FROM` line of every `<variant>/Dockerfile` | Docker Hub or the project's GitHub releases; check the release notes for dropped support of this PHP version, and keep the newest release that still supports it                                                                                                                                                                                                                                                                | one commit each                                                                                   |
+| **Node.js** (`node:<v>-<debian>-slim`, `AS node`)                                                                                                                                                                                   | the `FROM` line of every `<variant>/Dockerfile` | the newest Active LTS, with the copied-paths check of the layer ("A runtime the image copies in"): `npm`, and `corepack` while the template links the bundled copy (no `ARG COREPACK_VERSION`). When corepack is missing, the fix is installing it from npm (see [Where corepack comes from](#where-corepack-comes-from)); when a sibling already does, name `/sync-sibling-php-repos` from that sibling as the way to port it. | one commit, with `COREPACK_VERSION` when it has to move along                                     |
+| **PHP extensions**: `PHP_EVENT_VERSION`, `PHP_IGBINARY_VERSION`, `PHP_REDIS_VERSION`, `PHP_AMQP_VERSION`                                                                                                                            | `Dockerfile.tmpl`                               | PECL only (`install-php-extensions` downloads from PECL), with the PHP requirement of the release                                                                                                                                                                                                                                                                                                                               | one commit each: `Updated the <name> extension to <v>`                                            |
+| **Builder tools**: `XDEBUG_VERSION`, `PCOV_VERSION` (PECL, as the extensions), `FIXUID_VERSION` (GitHub releases of `boxboat/fixuid`), `COREPACK_VERSION` (npm, only when present; its `engines.node` must accept the `node` image) | `Dockerfile.tmpl`                               | as listed                                                                                                                                                                                                                                                                                                                                                                                                                       | one commit each                                                                                   |
+| **Check tools**: `HADOLINT_TAG_VERSION` (`task lint`), `GOMPLATE_TAG_VERSION` (`task generate`)                                                                                                                                     | `Taskfile.dist.yml`                             | GitHub releases of `hadolint/hadolint` and `hairyhenderson/gomplate`; verified as check tools in the layer                                                                                                                                                                                                                                                                                                                      | one commit each                                                                                   |
+
+Any other pin with a `# Latest version of ...` comment follows the generic rules of the layer; it doesn't need to be
+listed here first.
+
+Changes go where the generator reads them (see
+[The Dockerfiles are generated from a template](#the-dockerfiles-are-generated-from-a-template)): the `FROM` images
+in every `<variant>/Dockerfile`, everything else in `Dockerfile.tmpl`, followed by `task generate` (or its
+[fallbacks](#when-task-generate-cant-run)). The checks of the layer build the **final target** of every variant: the
+last `FROM ... AS <target>` of each `<variant>/Dockerfile`, which builds on the other stages (don't hardcode the
+target names). The smoke test is `php -v` (the expected PHP version) and `php -m` (the updated extensions are
+loaded).
+
+Each sibling repository is updated with its own `/deps:update-project` run, which checks every version against that
+repository's PHP version; `/sync-sibling-php-repos` only ports changes and adjusts them.
 
 ## Maintained PHP versions
 
@@ -222,8 +255,9 @@ corepack to install npm, Yarn and pnpm. Where corepack comes from differs per re
 
     npm is called through `npm-cli.js` because the `node` image's bin links aren't copied, and its cache goes to
     `/tmp` so no root-owned files end up in `npm_config_cache`. It works with every Node.js version the pinned
-    corepack release supports (its `engines.node`), and is required from Node.js 25 on. Dependabot can't track `COREPACK_VERSION`, so it is only bumped by hand (by the
-    `update-php-images` command), like the extension and tool `ARG`s.
+    corepack release supports (its `engines.node`), and is required from Node.js 25 on. Dependabot can't track
+    `COREPACK_VERSION`, so it is only bumped by `/deps:update-project` (see
+    [Updating the images](#updating-the-images)), like the extension and tool `ARG`s.
 
 A repository installs corepack from npm when `Dockerfile.tmpl` contains `ARG COREPACK_VERSION`; otherwise it links
 the bundled copy. Siblings may differ while the change is rolled out (it was introduced in
