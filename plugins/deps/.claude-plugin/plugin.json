@@ -1,7 +1,7 @@
 {
     "name": "deps",
     "description": "A Specs plugin for updating and analysing project dependencies across stacks (PHP, Go, Node, Docker, GitHub Actions)",
-    "version": "0.0.1",
+    "version": "0.0.2",
     "author": {
         "name": "Specsnl Team",
         "email": "info@specs.nl",

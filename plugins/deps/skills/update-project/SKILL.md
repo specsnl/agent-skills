@@ -4,7 +4,8 @@ description: >
     Update the dependencies of a project in isolated commits and open one pull request: the language dependencies
     (Composer, Go modules, Node packages), the Go and Node package manager versions, Docker images and pinned tool
     versions, GitHub Actions and runner images, and the Dependabot coverage. Works for PHP, Go and Node projects
-    (and combinations), and follows the Specs templates and conventions in Specs projects. Use when asked to update
+    (and combinations) and for repositories that build a Docker image (one commit per base image or tool, with
+    their checksums), and follows the Specs templates and conventions in Specs projects. Use when asked to update
     a project's dependencies, e.g. "/update-project", "update the dependencies", "run the vendor updates",
     "werk de dependencies bij".
 ---
@@ -13,8 +14,8 @@ description: >
 
 Perform a full dependency update of a project and open one pull request with an isolated commit per kind of
 update. The project can be a PHP application or package (Laravel, Symfony, plain PHP), a Go module (a CLI, a service,
-a library), a Node project, or a combination (e.g. a Go service with a frontend), a Specs project or a third-party
-repository.
+a library), a Node project, or a combination (e.g. a Go service with a frontend), a repository whose product is a
+Docker image, a Specs project or a third-party repository.
 
 Specs projects keep the Specs way of working: `task` targets, the Specs templates (the Laravel template for PHP,
 [`specsnl/specs-go-cli-template`](https://github.com/specsnl/specs-go-cli-template) for Go), Specsnl image naming
@@ -46,14 +47,16 @@ ecosystem's layer fills in the same parts: detection, Specs conventions, command
 from the lock files, update steps and commits, checks, image rules, audit and outdated, Dependabot mapping and PR
 body bullets.
 
-| Layer                              | Detected by                                      | Covers                                                  |
-|------------------------------------|--------------------------------------------------|---------------------------------------------------------|
-| [Composer](references/composer.md) | a tracked `composer.json`                        | Composer dependencies, Specsnl PHP images               |
-| [Go](references/go.md)             | a tracked `go.mod`                               | Go version, Go modules, tool dependencies, Hugo modules |
-| [Node](references/node.md)         | a tracked `package.json` (not a vendored bundle) | the package manager version, the Node dependencies      |
+| Layer                                      | Detected by                                                           | Covers                                                                                    |
+|--------------------------------------------|-----------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [Composer](references/composer.md)         | a tracked `composer.json`                                             | Composer dependencies, Specsnl PHP images                                                 |
+| [Go](references/go.md)                     | a tracked `go.mod`                                                    | Go version, Go modules, tool dependencies, Hugo modules                                   |
+| [Node](references/node.md)                 | a tracked `package.json` (not a vendored bundle)                      | the package manager version, the Node dependencies                                        |
+| [Docker image](references/docker-image.md) | the `docker-image` topic, or a published image without an application | base images, tools with their checksums, OS packages, the manifests copied into the image |
 
 Read the layer file of every ecosystem Phase 0 detects. A project without any of them still gets the generic phases
-(Docker images, GitHub Actions, Dependabot).
+(Docker images, GitHub Actions, Dependabot). The Docker image layer is not an ecosystem but a kind of project: it
+applies on top of the others, and runs the other layers on the manifests that a Dockerfile copies into the image.
 
 ## Failure handling
 
@@ -89,6 +92,10 @@ checks and `git ls-files` (which skips untracked directories like `vendor/` and 
    framework, application or library, `<pm>`, modules). The Composer and Node layers update the manifest in the
    project root (Node workspaces through the root); list any other tracked `composer.json` or `package.json` in the
    report instead of updating it. The Go layer updates every module.
+
+   Then run the "Detect" section of the [Docker image](references/docker-image.md) layer when the repository tracks a
+   Dockerfile. In a Docker image project, the manifests a Dockerfile copies into the image are updated too, in their
+   own directory. A Specsnl PHP image repository (`php<NN>`) is handed over to `/docker:update-php-images`.
 2. **Specs project or not.** The project is a Specs project when any of these holds:
     - It uses `ghcr.io/specsnl/*` images (in a Dockerfile, a Compose file or a workflow), or `specsnl/*` actions
     (e.g. `specsnl/github-actions/...`) in its workflows.
@@ -241,9 +248,10 @@ data; record it in the PR body. Any other volume that isn't writable is an envir
 ## Phase 3 --- Ecosystem Dependencies
 
 Run the "Update" section of each detected layer, in this order: [Composer](references/composer.md),
-[Go](references/go.md), [Node](references/node.md). Each layer names its steps and commits (e.g. the Go version, the
-Go modules, the `<pm>` version, the `<pm>` dependencies). Every step that updates dependencies follows the same
-procedure:
+[Go](references/go.md), [Node](references/node.md), then the build-context manifests of the
+[Docker image](references/docker-image.md#build-context-manifests-phase-3) layer. Each layer names its steps and
+commits (e.g. the Go version, the Go modules, the `<pm>` version, the `<pm>` dependencies). Every step that updates
+dependencies follows the same procedure:
 
 1. **Update** with the layer's command.
 2. **Run the project checks**, when the layer says so: `task checkall` in Specs projects, otherwise the checks the
@@ -292,6 +300,9 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
           `https://hub.docker.com/v2/repositories/<namespace>/<image>/tags?page_size=100&ordering=last_updated`
         - `github.com/<owner>/<repo>/releases[/latest]` → `gh api repos/<owner>/<repo>/releases/latest --jq .tag_name`
         - `github.com/<owner>/<repo>/tags` → `gh api repos/<owner>/<repo>/tags`
+        - `api.github.com/repos/<owner>/<repo>/releases/latest` → the same `gh api` call
+        - `www.npmjs.com/package/<name>` → `https://registry.npmjs.org/<name>/latest` (`.version`)
+        - `pypi.org/project/<name>` → `https://pypi.org/pypi/<name>/json` (`.info.version`)
         - any other page (e.g. a download directory such as `download.docker.com/linux/static/stable/`) → fetch it
           and read the newest stable version from it
     2. **Docker Hub images** (no registry host, or `docker.io`; e.g. `mysql`, `redis`, `axllent/mailpit`): the
@@ -309,6 +320,9 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
    `-bookworm`, `-slim`, `-musl` or `-non-root`, and keep the number of version components (`8.0-bookworm` stays a
    minor tag, `1.38.0-musl` stays a patch tag). Floating tags (`latest`, `stable`, `lts`) stay as they are, apart from
    a layer's migration rules.
+    - **Tag shapes:** a flavour can also come first (`light-1.16.3` keeps `light-`), and a tag can carry more than
+      one version (`3.14.11-alpine3.25`, `trixie-20261123-slim`). Pick the newest *published* tag with the same
+      shape, never a constructed one; a date stamp moves to the newest date with the same codename and suffix.
     - **Version comparison:** compare the found version with the current version. If the new version is **lower**
       than the current version, use the following concrete fallbacks:
         - For Docker Hub images: query the tags endpoint directly sorted by last_updated (step 2). Pick the
@@ -325,7 +339,11 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
    pairs in step:** when a pin has a "Keep in step with …" comment (or its partner has one pointing back), set the
    partner to the same release in the same commit, keeping the partner's precision. E.g. the Go template's
    `golangci/golangci-lint:v2.15.0-alpine` image and the `version: v2.15` input of `golangci-lint-action` in
-   `ci.yml`, or the `hugomods/hugo` image and `hugo-version` in `docs.yml`.
+   `ci.yml`, or the `hugomods/hugo` image and `hugo-version` in `docs.yml`. **Checksums move with their version:**
+   an `ARG` that verifies a tool's download (e.g. `TERRAMATE_CHECKSUM_AMD64` next to `TERRAMATE_VERSION`) gets the
+   checksum of the new release for every architecture, as in "Tools" of the
+   [Docker image](references/docker-image.md#tools) layer. When it can't be found, hold the tool back; never drop the
+   verification.
 6. After updating, rebuild the local Docker images: `task build` (or `task dc:build`) when the Taskfile has one,
    otherwise the Compose equivalent (`docker compose build --pull`) through `code:executing-commands`. A service
    behind a profile whose image or Dockerfile changed (e.g. the Go template's `go-builder`) is rebuilt by name with
@@ -339,7 +357,9 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
 9. Check `git status` for all changed files. Stage only files directly related to the image and tool version updates
    (e.g. the Compose files and Dockerfiles found in Phase 0, `.github/workflows/*.yml`, and the Taskfiles when a
    reference was migrated there) and commit. Commit message: `<type>(deps): Updated Docker image versions`. For any
-   remaining unrelated changed files, commit them separately with a descriptive message.
+   remaining unrelated changed files, commit them separately with a descriptive message. In a Docker image project,
+   the Dockerfiles get one commit per base image or tool instead, with their own checks (the "Update" section of the
+   [Docker image](references/docker-image.md#update) layer); this commit then holds the remaining references.
 10. If there are no changes, skip the commit step and move on to the next phase.
 
 On failure, isolate this phase (see [Failure handling](#failure-handling)).
@@ -461,7 +481,8 @@ State below), then report the Phase 7 summary to the user.
 1. Run the "Audit and outdated" section of each layer (security audits and the major updates of the direct
 dependencies), create a summary of the results, and suggest to the user to fix the issues and do the major updates
 that are found.
-2. List the pins Phase 4 couldn't check (no version source, a tag-less digest pin, a lower version found).
+2. List the pins Phase 4 couldn't check (no version source, a tag-less digest pin, a lower version found), and the
+   pins a layer kept on purpose (e.g. the runtime line of a Docker image).
 3. Keep this phase a short summary. For a full audit and major-version analysis, point the user to the
 `/deps:project-health-check` skill; don't run it from here.
 
@@ -480,7 +501,8 @@ replaces them: list them in the report.
 side-effect changes were committed separately per the Commit Strategy):
     1. The layers' commits from Phase 3, in layer order (e.g. Composer dependencies; Go version, Go modules, Hugo
        modules; `<pm>` version, `<pm>` dependencies)
-    2. Docker image versions
+    2. Docker image versions (in a Docker image project: one commit per base image or tool, then the remaining
+       references)
     3. GitHub Actions versions
     4. GitHub Actions runner images
     5. Dependabot configuration
