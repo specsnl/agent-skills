@@ -17,9 +17,12 @@ It builds on the `code` plugin (`executing-commands`, `autonomous-execution`) an
 Update the dependencies of a project in isolated commits and open one pull request: the language dependencies
 (Composer, Go modules, Hugo modules, Node packages), the Go and Node package manager versions, Docker images and the
 tool versions pinned in Dockerfiles (with their version-source comments, kept-in-step pairs, other registries and
-digest pins), GitHub Actions with their tool version inputs and runner images, and the Dependabot coverage. Failing
-updates are fixed or held back, never silenced, and earlier `vendor-updates` PRs are replaced. The ecosystem-specific
-parts live in its layer files: `references/composer.md`, `references/go.md` and `references/node.md`.
+digest pins), GitHub Actions with their tool version inputs and runner images, and the Dependabot coverage. Repositories
+whose product is a Docker image (the `docker-image` topic) get one commit per base image or tool, with their download
+checksums, OS package pins and changelog line, checked by building every image; the Specsnl PHP image repositories are
+handed over to `/docker:update-php-images`. Failing updates are fixed or held back, never silenced, and earlier
+`vendor-updates` PRs are replaced. The ecosystem-specific parts live in its layer files: `references/composer.md`,
+`references/go.md`, `references/node.md` and `references/docker-image.md`.
 
 Claude: `/deps:update-project`
 
