@@ -131,7 +131,7 @@ For every module that isn't a Hugo module (in a workspace: every `use` directory
    version step moved it, otherwise a tier 4 `golang:<latest>-<flavour>` image with the project's mount and caches
    (see `code:executing-commands`). An older toolchain fails on every candidate that needs a newer Go
    ("requires go >= … (running go …; GOTOOLCHAIN=local)") instead of skipping it. Major versions are new module
-   paths (`/v2`, `/v3`) and never move here; Phase 7 reports them.
+   paths (`/v2`, `/v3`) and never move here; Phase 8 reports them.
 2. **Tools:** `go get -u tool` when the module has `tool` directives. For a `tools.go`, `go get -u <import path>` for
    each tool it imports.
 3. **Tidy:** `go mod tidy` (`task tidy`).
@@ -167,7 +167,7 @@ PR body bullet: `Updated Hugo modules`.
 - **goreleaser** stays on the major its config declares (`version: 2` in `.goreleaser.yml`); a `version: '~> v2'`
   range in `goreleaser-action` is left as it is.
 
-## Audit and outdated (Phase 7)
+## Audit and outdated (Phase 8)
 
 Per module (not the Hugo modules):
 
