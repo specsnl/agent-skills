@@ -15,7 +15,6 @@ The marketplace namespace is `specs`. So after adding this marketplace you will 
 | Plugin Name        | Description                                                                                                          |
 |--------------------|----------------------------------------------------------------------------------------------------------------------|
 | laravel@specs      | A Specs Laravel specific plugin                                                                                      |
-| php@specs          | A PHP-specific plugin for Specs                                                                                      |
 | deps@specs         | A Specs plugin for updating and analysing project dependencies across stacks (PHP, Go, Node, Docker, GitHub Actions) |
 | docker@specs       | A Specs Docker specific plugin                                                                                       |
 | linear@specs       | A Specs plugin for creating Linear issues from raw client input and completing Linear milestones end-to-end          |
