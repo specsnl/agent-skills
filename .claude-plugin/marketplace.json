@@ -14,11 +14,6 @@
             "description": "A Specs Laravel specific plugin"
         },
         {
-            "name": "php",
-            "source": "./plugins/php",
-            "description": "A PHP-specific plugin for Specs"
-        },
-        {
             "name": "deps",
             "source": "./plugins/deps",
             "description": "A Specs plugin for updating and analysing project dependencies across stacks (PHP, Go, Node, Docker, GitHub Actions)"

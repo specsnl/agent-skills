@@ -9,8 +9,7 @@ Claude: `claude plugin install laravel@specs`
 The PHP-generic parts live in cross-language skills with a PHP reference: `executing-commands` in the
 [`code@specs`](../code/README.md) plugin, `ci-green-check` (the PHP checks) in the
 [`github@specs`](../github/README.md) plugin, and `update-project` and `project-health-check` in the
-[`deps@specs`](../deps/README.md) plugin. The [`php@specs`](../php/README.md) plugin keeps aliases for their old
-names.
+[`deps@specs`](../deps/README.md) plugin.
 
 ## Skills
 
