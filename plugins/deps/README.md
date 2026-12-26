@@ -18,7 +18,8 @@ Update the dependencies of a project in isolated commits and open one pull reque
 (Composer, Go modules, Hugo modules, Node packages), the Go and Node package manager versions, Docker images and the
 tool versions pinned in Dockerfiles (with their version-source comments, kept-in-step pairs, other registries and
 digest pins), GitHub Actions with their tool version inputs and runner images, the Dependabot coverage and the
-copyright year. Repositories whose product is a Docker image (the `docker-image` topic) get one commit per base image,
+copyright year. In a repository that publishes its own actions or reusable workflows, it also updates those and bumps
+the references to its own next version; creating the tag stays a post-merge task. Repositories whose product is a Docker image (the `docker-image` topic) get one commit per base image,
 tool or extension, with their download checksums, OS package pins, runtime compatibility (PECL, `engines`, the Node.js
 LTS major), generated Dockerfiles and changelog line, checked by building every image. That includes the Specsnl PHP
 image repositories, with the PHP-specific rules of the `php-images` skill of the `docker` plugin. Failing updates are fixed or held back, never silenced, and earlier
