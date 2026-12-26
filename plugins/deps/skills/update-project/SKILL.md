@@ -373,8 +373,13 @@ On failure, isolate this phase (see [Failure handling](#failure-handling)).
 ## Phase 5 --- GitHub Actions Updates
 
 1. Scan the following files for pinned `uses:` action references:
-    - `.github/workflows/*.yml`
-    - `.github/actions/**/*.yml`
+    - `.github/workflows/*.yml` and `*.yaml`
+    - every tracked action file, in any directory: `git ls-files 'action.yml' 'action.yaml' '**/action.yml'
+      '**/action.yaml'`. Besides `.github/actions/<name>/`, a repository that publishes its actions keeps them in the
+      root or in a directory of their own (e.g. `build-image/action.yml`).
+
+   Leave out the references to this repository itself: they follow
+   [References to the repository itself](#references-to-the-repository-itself) below.
 2. For each external action (e.g. `actions/checkout@v6`, `golangci/golangci-lint-action@v9`,
    `specsnl/github-actions/build-image@3.1.0`), use the GitHub Releases API of its repository (`<owner>/<repo>`, also
    for an action in a subdirectory) to find the latest release tag. Check every action individually — do not assume
@@ -397,8 +402,8 @@ On failure, isolate this phase (see [Failure handling](#failure-handling)).
       change is a project of its own;
     - inputs already bumped with their pinned partner in Phase 4.
 4. Update any outdated action versions and tool inputs in-place across all scanned files.
-5. Check `git status` for all changed files. Stage only files directly related to GitHub Actions updates (e.g.,
-`.github/workflows/*.yml`, `.github/actions/**/*.yml`) and commit. Commit message:
+5. Check `git status` for all changed files. Stage only files directly related to GitHub Actions updates (the
+workflows and action files from step 1) and commit. Commit message:
 `<type>(ci): Updated GitHub Actions versions`. For any remaining unrelated changed files, commit them separately
 with a descriptive message.
 6. If there are no changes, skip the commit step and continue with the runner images below.
@@ -428,9 +433,45 @@ expression (e.g. `runs-on: ${{ matrix.os }}`, or `${{ matrix.runner.os }}` for a
     runner `group:` configurations) untouched.
 10. Check `git status` for all changed files. Stage only files directly related to the runner image updates and
 commit. Commit message: `<type>(ci): Updated GitHub Actions runner images`.
-11. If there are no changes, skip the commit step and move on to the next phase.
+11. If there are no changes, skip the commit step and continue with the references to the repository itself below.
 
 On failure, isolate this phase (see [Failure handling](#failure-handling)).
+
+### References to the repository itself
+
+Only for a repository that publishes actions or reusable workflows and calls them by its own tag, e.g. `build.yml` in
+`specsnl/github-actions` with `uses: specsnl/github-actions/build-image@3.2.1`. Such a reference has to name the
+version that is *about to be* released: when a new tag contains an updated `build-image` but its `build.yml` still
+calls the previous tag, the update never reaches the consumers.
+
+1. Find the references with the `<owner>/<repo>` of the `origin` remote:
+   `git grep -nIiE 'uses:.*<owner>/<repo>(/[^@[:space:]]+)?@' -- '*.yml' '*.yaml'`. None: skip this section. Local
+   references (`uses: ./…`) have no version and need nothing. Leave a branch (`@main`), a major tag (`@v3`) and a
+   commit SHA as they are; list a SHA in the report, since the SHA of the next release isn't known yet.
+2. Find the latest released version: the highest stable tag in the versioning scheme of the references
+   (`gh api repos/<owner>/<repo>/tags --paginate --jq '.[].name'`).
+3. Decide whether to bump, from the files this run changed (`git diff --name-only <source>...HEAD`):
+    - **A referenced action or workflow changed** (a file in the action's directory, or the reusable workflow
+      itself): bump, unless the references already name a version above the latest release. Then an unreleased bump is
+      already on `<default>`: keep it, and use that version in the post-merge task.
+    - **Only other published workflows or actions changed:** don't bump, but add the post-merge task, because
+      consumers only get the change with a new tag.
+    - **Neither changed:** skip the rest of this section.
+4. Choose the next version by the repository's own release rules when it documents them (e.g. `docs/releasing.md`).
+   Without rules it is a **patch** release. When someone can answer (see `code:autonomous-execution`), offer patch
+   (recommended) and minor; without an answer, use patch. Never choose a major version: when an update looks breaking
+   for the consumers (e.g. an input or output of a published action changed), say so in the PR body.
+5. Set every reference from step 1 with a full version to the next version, all in one commit. Also update the
+   examples in the documentation that name the latest released version
+   (`git grep -nIiF '<owner>/<repo>' -- '*.md'`, only the ones with `@<latest>`), but not a changelog, a migration
+   guide or another text about an older version. Commit message:
+   `<type>(ci): Bumped the internal version references to <next>`.
+6. Add the post-merge task from [Final State](#final-state) to the PR body. Never create or push the tag: releasing is
+   up to a person after the merge. Until the tag exists, the new references on `<default>` don't resolve, so a check
+   that runs such a reference fails on the PR; name it in the PR body rather than reverting the bump.
+
+On failure, isolate this section: restore the references and list it in the PR body, with the note that they have to
+be bumped before the next release.
 
 ## Phase 6 --- Dependabot Coverage
 
@@ -445,8 +486,9 @@ there is none, skip this phase entirely — do not create one.
     - Docker Compose files (the same set found in Phase 0, e.g. `compose.yml`, `compose.*.yml`) →
     `docker-compose`, in the directory containing the file.
     - `.github/workflows/*.yml` → `github-actions`, with directory `/` (Dependabot then scans `.github/workflows`
-    itself). Composite actions under `.github/actions/<name>/action.yml` are **not** covered by `/` — each needs its
-    own directory (e.g. `/.github/actions/<name>`) or a matching glob.
+    itself, and an `action.yml` in the root). Action files in any other directory (`.github/actions/<name>/action.yml`,
+    `<name>/action.yml`) are **not** covered by `/` — each directory with an action that has external `uses:`
+    references needs its own entry (e.g. `/.github/actions/<name>`, `/<name>`) or a matching glob.
 
     Leave out a `package.json` or `composer.json` that belongs to a vendored, prebuilt bundle, e.g. a third-party
     editor's custom build committed under `public/`. It is one only when all three hold:
@@ -523,8 +565,9 @@ side-effect changes were committed separately per the Commit Strategy):
        references)
     3. GitHub Actions versions
     4. GitHub Actions runner images
-    5. Dependabot configuration
-    6. Copyright year
+    5. Internal version references (a repository that calls its own actions by tag)
+    6. Dependabot configuration
+    7. Copyright year
 - Branch: `vendor-updates`, or the suffixed name chosen in Phase 1 step 3.
 - Based on the chosen source from Phase 1 step 2 (latest `origin/<default>` by default, or local `<default>` if
 selected).
@@ -563,6 +606,7 @@ selected).
   - Updated Docker image versions
   - Updated GitHub Actions versions
   - Updated GitHub Actions runner images
+  - Bumped the internal version references to <next>
   - Added missing resources to the Dependabot configuration
   - Updated the copyright year
 
@@ -574,9 +618,16 @@ selected).
   ## Test plan
   - [ ] Review the dependency changelog(s) for any breaking changes or notable updates.
   - [ ] Verify the CI workflows pass on the updated runner images.
+
+  ## Post-merge tasks
+  - [ ] Create and push the tag `<next>` on the merge commit right away: the internal references don't resolve until
+    it exists, and consumers only get these updates with a new tag.
   ```
 
   Only include the runner images test plan item when the runner images were updated. Only include the
+  `## Post-merge tasks` section when Phase 5 asks for it (see
+  [References to the repository itself](#references-to-the-repository-itself)), and leave out the part about the
+  internal references when they weren't bumped. Only include the
   `## Decisions and skipped steps` section when there is something to list: every skipped or isolated phase or
   step, held-back dependency, chosen source or branch name other than the defaults, replaced PR, worktree Docker
   decision (Phase 2), cache volume ownership change, and skill-gap issue filed.
