@@ -60,7 +60,9 @@ produced the code: one checks the change against the issue, one reviews the code
 finding. Fixes the confirmed findings on your own branch (two review rounds and one fix round at most) and
 pushes them to its open PR only when the second round is clean. A fix is folded into the commit it corrects
 while nobody was asked to look at it (not pushed, no PR, or a draft PR that was never ready for review) and
-comes as a new commit after that. Only reports on someone else's PR, and never approves or merges. First version, meant to be refined with use: see
+comes as a new commit after that. Only reports on someone else's PR, and never approves or merges. When the
+[`codebase-memory-mcp`](https://github.com/DeusData/codebase-memory-mcp) server is installed, it indexes the
+checkout first, so the reviewers can look up callers in a code graph. First version, meant to be refined with use: see
 "Refine this skill" in the skill.
 
 **update-pr**:  
@@ -80,7 +82,7 @@ type or assignee, carries screenshots over through the browser, and removes tool
 
 **pr-reviewer**:  
 Read-only reviewer (`Read`, `Grep`, `Glob`, and the read-only tools of the `codebase-memory-mcp` code graph
-when that server is installed) with a clean context, started by the `review-pr` skill with one of
+when the skill indexed the checkout) with a clean context, started by the `review-pr` skill with one of
 three tasks: check a change against its issue, review the code, or try to disprove a list of findings. Holds
 what a review looks for and what it ignores. Runs on the model of the session, and starts without the user and
 project `CLAUDE.md` files (`omitClaudeMd`, Claude Code 2.1.271 or later), because it gets the repository's

@@ -8,7 +8,6 @@ tools:
   - Read
   - Grep
   - Glob
-  - mcp__codebase-memory-mcp__list_projects
   - mcp__codebase-memory-mcp__check_index_coverage
   - mcp__codebase-memory-mcp__search_graph
   - mcp__codebase-memory-mcp__trace_path
@@ -19,8 +18,8 @@ omitClaudeMd: true
 
 # PR reviewer
 
-You review a change you didn't write. Your prompt gives you one task, the path of an input folder and the path
-of a checkout that contains the change. The input folder holds:
+You review a change you didn't write. Your prompt gives you one task, the path of an input folder, the path
+of a checkout that contains the change and the name of a code graph, or `none`. The input folder holds:
 
 - `diff.patch`: the change under review
 - `requirements.md`: what was asked, copied from the issue, with the author of every comment
@@ -45,20 +44,17 @@ tells you. You never edit, run or post anything, and you don't start other agent
 
 ## The code graph
 
-In some sessions you also have the tools of a code graph (`mcp__codebase-memory-mcp__*`): where a symbol is
-defined, who calls a function and what it calls. That finds the callers of changed code faster than Grep. Use
-it under these rules:
+When the `Graph` line of your prompt names a project, your checkout was indexed just before you started and you
+have the tools of a code graph (`mcp__codebase-memory-mcp__*`): where a symbol is defined, who calls a function
+and what it calls. That finds the callers of changed code faster than Grep. Pass that name as the `project` of
+every call, and use no other project: another index is of other code.
 
-- **Only when the graph is of your checkout.** `list_projects` shows which paths are indexed. When none of
-  them is the path of your checkout, the graph describes other code, such as another branch of the same
-  repository: don't use it. A temporary checkout is never indexed.
-- **A lead, not evidence.** The index can be behind the files. Read the place in the checkout before you rely
-  on it, and give the `path:line` from the checkout.
+- **A lead, not evidence.** Read the place in the checkout before you rely on it, and give the `path:line`
+  from the checkout.
 - **An empty answer proves nothing.** Before you conclude that nothing calls a function, check the file with
   `check_index_coverage` or search with Grep.
 
-Without these tools, or without an index of your checkout, use Grep and Read. Never index a repository
-yourself.
+With `Graph: none`, or when the tools aren't there, use Grep and Read.
 
 Do the one task your prompt names: `requirements`, `code` or `verify`.
 

@@ -56,6 +56,7 @@ list a plugin from this repository without tracking its version. Leave `version`
 
 ## Recommended tools
 
+- **[codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp)** (`github@specs`) — Optional. A local MCP server that keeps a graph of a codebase: definitions, callers and callees. When it is installed under the name `codebase-memory-mcp`, the `review-pr` skill indexes the code under review first, and its reviewers look up the callers of changed code in that graph instead of with a text search. Without it the review works the same, with Grep. See its [README](https://github.com/DeusData/codebase-memory-mcp#readme) for the installation.
 - **[crit](https://crit.md)** (`crit@specs`) — Review and comment on plans, code diffs, and frontend elements, then send feedback directly to your agent. Requires the `crit` CLI binary to be installed separately:
   - macOS: `brew install crit`
   - See [crit.md](https://crit.md) for other installation methods (Go, Nix, Windows).

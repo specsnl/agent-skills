@@ -138,6 +138,22 @@ that only holds `@<file>` includes that file: add it too. When there are none, w
 no rule files. For a merged PR, `<base-ref>` is the commit before the merge, so rules that were added later
 don't count against it.
 
+**The code graph**, when the session has the `index_repository` tool of the
+[`codebase-memory-mcp`](https://github.com/DeusData/codebase-memory-mcp) server. Index the checkout and wait
+until that is done, so the reviewers can look up callers in a graph of exactly the code they review:
+
+- **The working directory:** `index_repository` with `repo_path` and `index_worktree: true`. Leave the mode
+  out, so an index the user already has keeps its depth.
+- **A temporary checkout:** the same, with `mode: fast` and `name: review-pr-<number>`. That project is deleted
+  in step 6, because its path is gone by then.
+
+The call waits for the whole index and answers with the name of the project and `"status": "indexed"`: keep
+the name for step 3. When the call runs into its time limit, start it again with `async: true` and ask with
+`status: true` until the state is `succeeded`.
+
+- **The tool isn't there:** review without the graph. That is the normal case, not something to record.
+- **The index fails, or isn't done after ten minutes:** review without the graph and record it.
+
 ## Step 3 — Review with a clean context
 
 Start two new `github:pr-reviewer` agents at the same time, in one message:
@@ -146,12 +162,13 @@ Start two new `github:pr-reviewer` agents at the same time, in one message:
 - task `code`: is the code correct and safe by the repository's rules?
 
 They run apart so that looking for bugs doesn't crowd out the check against the issue, and the other way
-round. The prompt of each holds these three lines and nothing else:
+round. The prompt of each holds these four lines and nothing else:
 
 ```text
 Task: <requirements or code>
 Input: <path of the input folder>
 Checkout: <path of the checkout>
+Graph: <name of the indexed project, or none>
 ```
 
 Don't fork the conversation, continue an earlier reviewer, summarise the implementation, explain a choice or
@@ -166,12 +183,11 @@ ones in `rules.md`. That has two limits: Claude Code before 2.1.271 ignores the 
 subdirectory still loads when a reviewer reads files there. When the diff changes a `CLAUDE.md` or `AGENTS.md`
 and the checkout is the working directory, record that the reviewers may have read the changed version.
 
-When the session has the `codebase-memory-mcp` server, the agent can use its read-only tools to look up callers,
-and only when the index is of the checkout. That is the case for the branch that is checked out here, never for
-a temporary checkout. Don't index anything for the review, and don't mention the graph in the prompt.
+The agent uses the code graph only when the `Graph` line names a project, so only an index that step 2 made
+of this checkout. Never pass the name of an index that was already there: it can be of another branch.
 
 - **The agent isn't available:** start a general-purpose subagent with the contents of
-  [`pr-reviewer.md`](../../agents/pr-reviewer.md) as its instructions, followed by the three lines.
+  [`pr-reviewer.md`](../../agents/pr-reviewer.md) as its instructions, followed by the four lines.
 - **Subagents aren't available at all:** run the built-in `/code-review` when it exists, since it also reviews
   in a fresh context, and report that the requirements were not checked. Otherwise report that no independent
   review was possible. Never present a review by the author's own session as one.
@@ -183,7 +199,7 @@ a temporary checkout. Don't index anything for the review, and don't mention the
 
 Write all findings to `findings.md` in the input folder, numbered and in the reviewers' own words, including
 every requirement that is `not met`. Merge findings that describe the same problem. Then start a third, new
-`github:pr-reviewer` with the task `verify` and the same three lines. Don't tell it which findings you believe.
+`github:pr-reviewer` with the task `verify` and the same four lines. Don't tell it which findings you believe.
 
 - **Confirmed:** a finding. Continue with step 5.
 - **Disproved or uncertain:** not a finding. Don't fix it, and list it with the reason under "Not confirmed".
@@ -209,11 +225,11 @@ Skip this step when there are no findings.
    [the history allows](#fold-or-add-a-commit). When the working tree already held uncommitted changes in
    step 2, don't commit: leave the fixes next to them and say so. Mark the files the fixes added with
    `git add -N <path>`, so the diff of the second round shows them.
-4. Review once more: go back to step 2 with the new diff and a new input folder, and start new reviewers that
-   get nothing from the first round, also not its `findings.md`. The second round checks that the fixes hold.
-   Its confirmed findings are reported as open, not fixed: a run has at most **two review rounds and one fix
-   round**, so the report always describes code that a reviewer has seen. The user can start the skill again
-   for more.
+4. Review once more: go back to step 2 with the new diff, a new input folder and a new index, and start new
+   reviewers that get nothing from the first round, also not its `findings.md`. The second round checks that
+   the fixes hold. Its confirmed findings are reported as open, not fixed: a run has at most **two review
+   rounds and one fix round**, so the report always describes code that a reviewer has seen. The user can
+   start the skill again for more.
 5. When the branch has an open PR, the fixes were committed and the second round confirmed no `blocking`
    finding, push and run the `update-pr` skill. Use `git push --force-with-lease` when pushed commits were
    rewritten and a plain `git push` otherwise, never `--force`. When the lease is refused, someone else pushed:
@@ -255,8 +271,9 @@ and commit the fixes as one new commit instead. Record it.
 
 ## Step 6 — Report
 
-Remove the worktree (`git worktree remove --force <input>/checkout`) and the input folders, then report. When
-a removal is refused, leave it and name the path that stays behind in the report.
+Remove the worktree (`git worktree remove --force <input>/checkout`) and the input folders, and delete the
+graph project of a temporary checkout (`delete_project` with `review-pr-<number>`), then report. When a removal
+is refused, leave it and name the path or the project that stays behind in the report.
 
 - **Target:** the PR or the branch, the base, the commit that was reviewed, the mode and the number of rounds.
   Also which fallback from step 3 was used, if any.
