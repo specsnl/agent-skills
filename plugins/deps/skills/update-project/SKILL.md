@@ -510,8 +510,9 @@ there is none, skip this phase entirely — do not create one.
     editor's custom build committed under `public/`. It is one only when all three hold:
     - there is no lock file next to it;
     - its build output is committed next to it (e.g. `build/`, `dist/`, a tracked `vendor/` or `node_modules/`);
-    - nothing in the project builds it: the root `package.json` (scripts, workspaces), the Taskfile, the Dockerfiles
-    and the CI workflows don't reference its directory.
+    - nothing in the project builds or loads it: the root `package.json` (scripts, workspaces),
+    `pnpm-workspace.yaml`, the root `composer.json` (a `path` repository), the Taskfile, the Dockerfiles and the CI
+    workflows don't reference its directory. A glob that matches the directory (e.g. `packages/*`) is a reference.
 
     Dependabot would only bump the ranges in such a file without rebuilding the committed output, so its PRs would
     change nothing that ships. Don't add coverage for it; list it in the PR body's `## Decisions and skipped steps`
