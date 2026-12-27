@@ -29,6 +29,10 @@ gh pr view --json number,url,title,body,baseRefName,headRefName,state,isDraft
 ```
 
 - **Open PR found:** continue.
+- **A PR or branch was named** (by the user, or by the `pr-sync-reminder` hook after a push from another
+  worktree): look at that one, `gh pr view <number> --json …`, and run the git commands of the next steps in
+  the checkout of its branch (`git worktree list` shows it). When no checkout has the branch, skip the local
+  comparison of Step 2 and describe `origin/<head>`.
 - **No PR for this branch:** nothing to update. When the user asked for a PR, hand over to the
   `create-pr` skill; otherwise report that there is no PR and end.
 - **PR merged or closed:** don't edit it. Report this and end.
