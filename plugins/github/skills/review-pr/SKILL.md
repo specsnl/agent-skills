@@ -166,6 +166,10 @@ ones in `rules.md`. That has two limits: Claude Code before 2.1.271 ignores the 
 subdirectory still loads when a reviewer reads files there. When the diff changes a `CLAUDE.md` or `AGENTS.md`
 and the checkout is the working directory, record that the reviewers may have read the changed version.
 
+When the session has the `codebase-memory-mcp` server, the agent can use its read-only tools to look up callers,
+and only when the index is of the checkout. That is the case for the branch that is checked out here, never for
+a temporary checkout. Don't index anything for the review, and don't mention the graph in the prompt.
+
 - **The agent isn't available:** start a general-purpose subagent with the contents of
   [`pr-reviewer.md`](../../agents/pr-reviewer.md) as its instructions, followed by the three lines.
 - **Subagents aren't available at all:** run the built-in `/code-review` when it exists, since it also reviews

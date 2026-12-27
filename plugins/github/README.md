@@ -19,6 +19,7 @@ it (see the `code:autonomous-execution` skill).
 | A Linear MCP server                                                                         | `import-linear-issue`, and `implement-issue` for a Linear issue; `review-pr` for a Linear issue, which without it skips the check against the requirements                                                                                                                                                                                                                                        |
 | [Task](https://taskfile.dev/) and [Docker](https://docs.docker.com/get-started/get-docker/) | `ci-green-check`, when the project runs its checks through a Taskfile or containers. Without Task it runs the commands of the task definitions itself                                                                                                                                                                                                                                             |
 | Claude in Chrome                                                                            | `write-issue`, to upload screenshots and remove a tool footer. Without it the issue is created without the image and listed in the result                                                                                                                                                                                                                                                         |
+| [`codebase-memory-mcp`](https://github.com/DeusData/codebase-memory-mcp), an MCP server     | Optional: `review-pr`, to look up the callers of changed code. Without it the reviewers search with Grep                                                                                                                                                                                                                                                                                          |
 
 ## Skills
 
@@ -78,7 +79,8 @@ type or assignee, carries screenshots over through the browser, and removes tool
 ## Agents
 
 **pr-reviewer**:  
-Read-only reviewer (`Read`, `Grep`, `Glob`) with a clean context, started by the `review-pr` skill with one of
+Read-only reviewer (`Read`, `Grep`, `Glob`, and the read-only tools of the `codebase-memory-mcp` code graph
+when that server is installed) with a clean context, started by the `review-pr` skill with one of
 three tasks: check a change against its issue, review the code, or try to disprove a list of findings. Holds
 what a review looks for and what it ignores. Runs on the model of the session, and starts without the user and
 project `CLAUDE.md` files (`omitClaudeMd`, Claude Code 2.1.271 or later), because it gets the repository's
