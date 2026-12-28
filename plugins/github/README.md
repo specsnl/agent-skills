@@ -6,6 +6,20 @@ All Specs GitHub related skills, instructions, commands/prompts are located in t
 
 Claude: `claude plugin install github@specs`
 
+## Requirements
+
+A skill that misses a tool takes the fallback named below or in the skill itself, or skips that part and reports
+it (see the `code:autonomous-execution` skill).
+
+| Tool                                                                                        | Needed for                                                                                                                                                                                                                                                                         |
+|---------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `git`                                                                                       | Every skill and the hook                                                                                                                                                                                                                                                           |
+| [`gh`](https://cli.github.com/), logged in (`gh auth login`)                                | `create-pr`, `update-pr`, `write-issue`, `import-linear-issue` and `implement-issue` (which can read a GitHub issue through a GitHub MCP server instead); `create-commit` only to find your identity when git has none; the `pr-sync-reminder` hook, which stays silent without it |
+| [`jq`](https://jqlang.org/)                                                                 | The `pr-sync-reminder` hook, which stays silent without it; `write-issue`, to build the request that creates the issue                                                                                                                                                             |
+| A Linear MCP server                                                                         | `import-linear-issue`, and `implement-issue` for a Linear issue                                                                                                                                                                                                                    |
+| [Task](https://taskfile.dev/) and [Docker](https://docs.docker.com/get-started/get-docker/) | `ci-green-check`, when the project runs its checks through a Taskfile or containers. Without Task it runs the commands of the task definitions itself                                                                                                                              |
+| Claude in Chrome                                                                            | `write-issue`, to upload screenshots and remove a tool footer. Without it the issue is created without the image and listed in the result                                                                                                                                          |
+
 ## Skills
 
 **ci-green-check**:  

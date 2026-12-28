@@ -7,6 +7,18 @@ framework-specific guidance lives in its own plugin.
 
 Claude: `claude plugin install code@specs`
 
+## Requirements
+
+A skill that misses a tool takes the fallback named below or in the skill itself, or skips that part and reports
+it (see the `code:autonomous-execution` skill).
+
+| Tool                                                         | Needed for                                                                                                                                                                                                                             |
+|--------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [Docker](https://docs.docker.com/get-started/get-docker/)    | `executing-commands`: project commands run in the project's containers or a pinned `docker run`, and on the host only as a last resort. `autofix-markdown-tables`: the formatter, when the project has no task or formatter of its own |
+| [Task](https://taskfile.dev/)                                | `executing-commands` and `autofix-markdown-tables`, when the project has a Taskfile. Without it they run the commands of the task definitions themselves                                                                               |
+| [`gh`](https://cli.github.com/), logged in (`gh auth login`) | `autonomous-execution`, to file a skill-gap issue (without it the drafted issue goes into the result); `executing-commands`, to look up the latest Specsnl PHP image tag                                                               |
+| `git`                                                        | `code-comments`, to sweep the diff                                                                                                                                                                                                     |
+
 ## Skills
 
 **code-comments**:  

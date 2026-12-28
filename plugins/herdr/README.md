@@ -7,7 +7,10 @@ its terminal runtime herdr-core (`hc`).
 
 Claude: `claude plugin install herdr@specs`
 
-Requires the Herdr app and herdr-core to be installed separately (see [herdr.dev](https://herdr.dev)).
+## Requirements
+
+The Herdr app (`herdr-app`) and herdr-core (`hc`), installed separately: see [herdr.dev](https://herdr.dev).
+Without them the skill says so and carries on with the parts that don't need Herdr.
 
 ## Skills
 
