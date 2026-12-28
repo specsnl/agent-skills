@@ -54,6 +54,10 @@ type or assignee, carries screenshots over through the browser, and removes tool
 ## Hooks
 
 **pr-sync-reminder** (`PostToolUse` on `Bash`):  
-After a `git push` (including a force-push) on a branch with an open PR, reminds Claude to run the
-`update-pr` skill so the PR title and description match the pushed commits. Silent for other commands,
-when there is no open PR, or when `gh` or `jq` is missing. It never edits the PR itself.
+After a `git push` (including a force-push) to a branch with an open PR, reminds Claude to run the
+`update-pr` skill so the PR title and description match the pushed commits. It reads the pushed branch and
+the remote from git's push output, and the directory from the command (`cd <dir> && git push`,
+`git -C <dir> push`), so a push from another worktree gets the reminder for its own PR and names that
+worktree. Silent for other commands, for a push that was rejected, pushed nothing or went to a remote the
+checkout doesn't have, when there is no open PR, or when `gh` or `jq` is missing. It never edits the PR
+itself.
