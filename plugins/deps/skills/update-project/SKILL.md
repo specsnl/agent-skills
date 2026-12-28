@@ -352,6 +352,43 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
         - For `ghcr.io` images: try the GitHub Releases API as the fallback, then `crane ls`.
         - If you still cannot find a version **equal to or newer** than the current one, record this discrepancy in
           the report and skip updating that pin.
+    - **Stateful services stay on their major.** The image of a service that keeps the project's data, i.e. a
+      database, cache, queue or search engine (e.g. `mysql`, `mariadb`, `postgres`, `mongo`, `redis`, `valkey`,
+      `memcached`, `rabbitmq`, `kafka`, `elasticsearch`, `opensearch`, `meilisearch`, and an image built on one, such
+      as `postgis/postgis` or `pgvector/pgvector`), stays on its current major version, wherever it is pinned (a
+      Compose service, a workflow's `services:`, a `FROM` line). A new major often can't read the data directory of
+      the previous one, so existing local volumes break without a data migration, and the pin usually mirrors the
+      version that runs in production. Pick the latest stable version within the current major, with the same
+      flavour and precision; a major tag (`postgres:17-alpine`) stays as it is. In a tag with more than one version,
+      this goes for the version of the service (`postgis/postgis:17-3.5` and `pgvector/pgvector:0.8.1-pg17` stay on
+      PostgreSQL 17). Report every newer major as a suggestion, together with the end-of-life date of the current
+      line (see the next rule): in Phase 8 and in the PR body's `## Decisions and skipped steps`. Moving to it is a
+      project of its own. This is an expected outcome, not a skill gap.
+    - **Never move to an end-of-life line.** endoflife.date lists the release lines of a product and when they end:
+      `https://endoflife.date/api/v1/products/<product>/`, where `<product>` is usually the image name (`postgres`
+      is `postgresql`, `mongo` is `mongodb`, `kafka` is `apache-kafka`, `node` is `nodejs`). Each entry in
+      `.result.releases` is a line: its `name` is the version prefix (`17`, `8.4`), `isEol` tells whether it has
+      ended and `eolFrom` when. Look a product up when the pick is on another line than the pin (a new major or
+      minor series), and when a stateful service is kept on its major.
+        - When the line of the pick is end of life, take the newest published tag with the same shape on a line
+          that isn't. This happens when the newer lines are only published with another flavour (e.g. the newest
+          `-bookworm` tag belongs to a line that has ended, while the newer lines are `-trixie` only).
+        - When there is no such tag above the current line, stay on the current line, on its latest release, and
+          report the newer lines, with the flavour they need, as a suggestion.
+        - When the current line itself is end of life and the pin can't leave it (a stateful service, an `ignore`
+          rule, no tag with the same shape), say so at the top of `## Decisions and skipped steps`.
+        - A product endoflife.date doesn't list (a 404) and a lookup that fails skip this check: record "end of
+          life not checked" for that pin.
+    - **Dependabot `ignore` rules count.** An `ignore` entry in the project's Dependabot config is the project's own
+      decision not to take an update. Look in the `updates` entry that covers the file of the pin (`docker` for a
+      Dockerfile, `docker-compose` for a Compose file, matched by directory as in Phase 6 step 3) for an entry whose
+      `dependency-name` matches the image (it can hold a `*` wildcard), and pick the newest version it still allows:
+      with `update-types: ["version-update:semver-major"]` the pin stays on its major, with
+      `version-update:semver-minor` as well on its minor; `versions` rules out the listed versions and ranges; an
+      entry with only a `dependency-name` holds the image back completely. The same image pinned in a file
+      Dependabot doesn't cover (e.g. a workflow's `services:`) follows the same entry, so the pins stay in step.
+      List every pin held back this way in Phase 8 and in `## Decisions and skipped steps`, with the version it would
+      have moved to.
 4. **Digest pins.** For `<image>:<tag>@sha256:<digest>`, bump the tag as above and replace the digest with the new
    tag's: `docker run --rm gcr.io/go-containerregistry/crane:<version> digest <image>:<new-tag>` (the index digest of
    a multi-platform image, which is what the pin should hold). An `<image>@sha256:<digest>` without a tag has no
@@ -401,7 +438,8 @@ On failure, isolate this phase (see [Failure handling](#failure-handling)).
    for an action in a subdirectory) to find the latest release tag. Check every action individually — do not assume
    that a major-version tag (e.g. `@v6`) is already current. A newer major version may exist. Keep the ref's style:
    a major tag stays a major tag (`@v6` → `@v7`), a full version stays a full version, and a commit SHA pin moves to
-   the SHA of the new release tag (keeping its `# vX.Y.Z` comment up to date).
+   the SHA of the new release tag (keeping its `# vX.Y.Z` comment up to date). An action with an `ignore` entry in
+   the `github-actions` entry of the Dependabot config follows it, like the images in Phase 4 step 3.
     - **Version Comparison:** Compare the found version with the current version. If the new version is **lower** than
     the current version, use the following concrete fallback:
         - Query the Tags API: `GET https://api.github.com/repos/<owner>/<repo>/tags`. Use the highest
@@ -559,7 +597,9 @@ State below), then report the Phase 8 summary to the user.
 dependencies), create a summary of the results, and suggest to the user to fix the issues and do the major updates
 that are found.
 2. List the pins Phase 4 couldn't check (no version source, a tag-less digest pin, a lower version found), and the
-   pins a layer kept on purpose (e.g. the runtime line of a Docker image).
+   pins that were kept on purpose: by a layer (e.g. the runtime line of a Docker image), a stateful service on its
+   major (with the newer majors and the end-of-life date of its current line), a Dependabot `ignore` rule, or a
+   newer line that is end of life.
 3. Keep this phase a short summary. For a full audit and major-version analysis, point the user to the
 `/deps:project-health-check` skill; don't run it from here.
 
@@ -630,6 +670,8 @@ selected).
   ## Decisions and skipped steps
   - Skipped the pnpm dependencies (Phase 3): `pnpm run build` failed with <error>
   - Held back `vendor/package` at 1.2.3: the update breaks <check>
+  - Kept `postgres` on 17 (a stateful service): 18 and 19 are available, 17 is supported until 2029-11-08
+  - Kept `redis` on 8.2: the Dependabot config ignores its major and minor updates
   - Replaces #<n>, which is closed
 
   ## Test plan
@@ -646,8 +688,9 @@ selected).
   [References to the repository itself](#references-to-the-repository-itself)), and leave out the part about the
   internal references when they weren't bumped. Only include the
   `## Decisions and skipped steps` section when there is something to list: every skipped or isolated phase or
-  step, held-back dependency, chosen source or branch name other than the defaults, replaced PR, worktree Docker
-  decision (Phase 2), cache volume ownership change, and skill-gap issue filed.
+  step, held-back dependency, image kept on its major or line while a newer one exists (Phase 4 step 3), chosen
+  source or branch name other than the defaults, replaced PR, worktree Docker decision (Phase 2), cache volume
+  ownership change, and skill-gap issue filed.
 - **Replace the PRs of earlier runs** found in Phase 1 step 4, once the new PR exists: close each one with a comment
   that links the new PR. Leave its branch in place, since it may hold fixes someone pushed by hand:
 
