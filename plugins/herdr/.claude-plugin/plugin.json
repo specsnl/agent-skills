@@ -1,7 +1,7 @@
 {
     "name": "herdr",
     "description": "A Specs plugin for driving the Herdr app and herdr-core (hc)",
-    "version": "0.0.1",
+    "version": "0.0.2",
     "author": {
         "name": "Specsnl Team",
         "email": "info@specs.nl",

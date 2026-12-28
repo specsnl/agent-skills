@@ -12,17 +12,24 @@ The marketplace namespace is `specs`. So after adding this marketplace you will 
 
 ## Plugins
 
-| Plugin Name        | Description                                                                                                          |
-|--------------------|----------------------------------------------------------------------------------------------------------------------|
-| laravel@specs      | A Specs Laravel specific plugin                                                                                      |
-| deps@specs         | A Specs plugin for updating and analysing project dependencies across stacks (PHP, Go, Node, Docker, GitHub Actions) |
-| docker@specs       | A Specs Docker specific plugin                                                                                       |
-| linear@specs       | A Specs plugin for creating Linear issues from raw client input and completing Linear milestones end-to-end          |
-| code@specs         | A Specs plugin with cross-language code authoring conventions                                                        |
-| github@specs       | A GitHub-specific plugin for Specs                                                                                   |
-| herdr@specs        | A Specs plugin for driving the Herdr app and herdr-core (hc)                                                         |
-| git-workflow@specs | Atomic-commit Git workflow skills: amend/fixup, conflict resolution, reflog undo, bisect debugging                   |
-| gh-stack@specs     | Manages stacked PRs and splits multi-part work into reviewable branches with the gh-stack GitHub CLI extension       |
+| Plugin Name        | Description                                                                                                          | Required tools                     |
+|--------------------|----------------------------------------------------------------------------------------------------------------------|------------------------------------|
+| laravel@specs      | A Specs Laravel specific plugin                                                                                      | `git`, `gh`, Node, Docker          |
+| deps@specs         | A Specs plugin for updating and analysing project dependencies across stacks (PHP, Go, Node, Docker, GitHub Actions) | `git`, `gh`, `jq`, `curl`, Docker  |
+| docker@specs       | A Specs Docker specific plugin                                                                                       | `git`, `gh`, Docker, Task          |
+| linear@specs       | A Specs plugin for creating Linear issues from raw client input and completing Linear milestones end-to-end          | A Linear MCP server, `git`, `gh`   |
+| code@specs         | A Specs plugin with cross-language code authoring conventions                                                        | `git`, `gh`, Docker                |
+| github@specs       | A GitHub-specific plugin for Specs                                                                                   | `git`, `gh`, `jq`                  |
+| herdr@specs        | A Specs plugin for driving the Herdr app and herdr-core (hc)                                                         | The Herdr app, `hc`                |
+| git-workflow@specs | Atomic-commit Git workflow skills: amend/fixup, conflict resolution, reflog undo, bisect debugging                   | `git`                              |
+| gh-stack@specs     | Manages stacked PRs and splits multi-part work into reviewable branches with the gh-stack GitHub CLI extension       | `gh` with the `gh stack` extension |
+
+The last column names the tools a plugin can't do its main work without. Each plugin's README lists all of them
+under **Requirements**, with what needs them and what happens when one is missing: [laravel](plugins/laravel/README.md),
+[deps](plugins/deps/README.md), [docker](plugins/docker/README.md), [linear](plugins/linear/README.md),
+[code](plugins/code/README.md), [github](plugins/github/README.md) and [herdr](plugins/herdr/README.md). `git-workflow`
+and `gh-stack` live in their own repositories; see [Recommended tools](#recommended-tools) for how to install what
+`gh-stack` and `herdr` need.
 
 ## Reference these plugins from another marketplace
 

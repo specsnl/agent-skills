@@ -11,6 +11,17 @@ The PHP-generic parts live in cross-language skills with a PHP reference: `execu
 [`github@specs`](../github/README.md) plugin, and `update-project` and `project-health-check` in the
 [`deps@specs`](../deps/README.md) plugin.
 
+## Requirements
+
+A skill that misses a tool takes the fallback named below or in the skill itself, or skips that part and reports
+it (see the `code:autonomous-execution` skill).
+
+| Tool                                                                                        | Needed for                                                                                                            |
+|---------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
+| `git` and [`gh`](https://cli.github.com/), logged in (`gh auth login`)                      | `fix-translations`, which commits and opens a pull request through the `github` plugin (`create-commit`, `create-pr`) |
+| Node with npm, pnpm or yarn, and Playwright                                                 | `e2e-filament-multitenant`, in the project the tests are written for                                                  |
+| [Docker](https://docs.docker.com/get-started/get-docker/) and [Task](https://taskfile.dev/) | Running the project's own commands (the `code:executing-commands` skill), such as `task e2e:docker:test`              |
+
 ## Skills
 
 **fix-translations**:  

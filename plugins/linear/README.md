@@ -6,6 +6,16 @@ All Specs Linear related skills, instructions, commands/prompts are located in t
 
 Claude: `claude plugin install linear@specs`
 
+## Requirements
+
+A skill that misses a tool takes the fallback named below or in the skill itself, or skips that part and reports
+it (see the `code:autonomous-execution` skill).
+
+| Tool                                                                   | Needed for                                                                                                                                              |
+|------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
+| A Linear MCP server                                                    | Both skills, to read, create and update Linear issues. `linear-complete-milestone` reports that it needs it and ends                                    |
+| `git` and [`gh`](https://cli.github.com/), logged in (`gh auth login`) | `linear-complete-milestone`, which commits, opens and merges pull requests through the `github` plugin (`ci-green-check`, `create-commit`, `create-pr`) |
+
 ## Skills
 
 **linear-intake**:  

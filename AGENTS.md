@@ -13,6 +13,14 @@ command under `plugins/<name>/commands/`, a hook, an MCP server, an agent),
 update that plugin's `README.md` in the same change so it never drifts from
 what's actually in the plugin directory.
 
+## Keep the required tools in sync
+
+Every plugin's `README.md` has a `## Requirements` section: the tools its skills, commands and hooks call that
+don't come with Claude Code (`gh`, `jq`, Docker, Task, an MCP server, …), what needs each one and the fallback when
+it is missing. Whenever a change makes a plugin start or stop needing a tool, or changes what happens without it,
+update that section in the same change, and the `Required tools` column of the root `README.md` when the tool is
+one the plugin can't do its main work without.
+
 ## Keep the root README in sync
 
 The root `README.md` plugins table must list every plugin declared in

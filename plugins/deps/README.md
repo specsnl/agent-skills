@@ -11,6 +11,21 @@ Claude: `claude plugin install deps@specs`
 It builds on the `code` plugin (`executing-commands`, `autonomous-execution`) and the `github` plugin
 (`ci-green-check`, `create-commit`, `create-pr`).
 
+## Requirements
+
+A skill that misses a tool takes the fallback named below or in the skill itself, or skips that part and reports
+it (see the `code:autonomous-execution` skill).
+
+| Tool                                                         | Needed for                                                                                                                                                                                                                     |
+|--------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `git`                                                        | Both skills                                                                                                                                                                                                                    |
+| [`gh`](https://cli.github.com/), logged in (`gh auth login`) | `update-project`: the open pull requests, release and tag lookups, and the pull request it opens. `project-health-check`: release notes and archived repositories                                                              |
+| [Docker](https://docs.docker.com/get-started/get-docker/)    | Both skills: package managers and language toolchains run in containers (the `code:executing-commands` skill). `update-project` also lists image tags and digests with `crane` through `docker run`, and builds changed images |
+| [`jq`](https://jqlang.org/)                                  | `update-project`, to read the Compose project name and volumes                                                                                                                                                                 |
+| `curl`                                                       | Both skills, to list Go module versions on `proxy.golang.org`                                                                                                                                                                  |
+| `sha256sum` or `shasum`                                      | `update-project`, to compute the checksum of a pinned tool in a Dockerfile                                                                                                                                                     |
+| [Task](https://taskfile.dev/)                                | Both skills, when the project has a Taskfile                                                                                                                                                                                   |
+
 ## Skills
 
 **update-project**:  
