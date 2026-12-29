@@ -38,10 +38,10 @@ jobs:
         run: |
           # Merge commits are the only allowed merge strategy for main; anything else (like this bump) is skipped.
           git rev-parse --verify --quiet HEAD^2 > /dev/null || exit 0
-          plugins="$(git diff --name-only HEAD~1 HEAD -- plugins/ | cut -d'/' -f2 | sort -u)"
-          for plugin in $plugins; do
+          mapfile -t plugins < <(git diff --name-only HEAD~1 HEAD -- plugins/ | cut -d'/' -f2 | sort -u)
+          for plugin in "${plugins[@]}"; do
             git show "HEAD~1:plugins/$plugin/.claude-plugin/plugin.json" 2>/dev/null || true
-          done | bash .githooks/bump-versions.sh $plugins
+          done | bash .githooks/bump-versions.sh "${plugins[@]}"
 
           git config user.name "specsnl[bot]"
           git config user.email "${BOT_USER_ID}+specsnl[bot]@users.noreply.github.com"
