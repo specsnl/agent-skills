@@ -32,6 +32,12 @@ under **Requirements**, with what needs them and what happens when one is missin
 `git-workflow` and `gh-stack` live in their own repositories; see [Recommended tools](#recommended-tools) for how to
 install what `crit`, `gh-stack` and `herdr` need.
 
+## Troubleshooting
+
+Can't find an installed skill on disk? Claude Code keeps the skills of marketplace plugins in
+`~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/skills/`, not in `~/.claude/skills/` or `.claude/skills/`.
+`<version>` is a commit hash for plugins without a version, such as `gh-stack`.
+
 ## Reference these plugins from another marketplace
 
 Each plugin carries its own `version` in `plugins/<plugin>/.claude-plugin/plugin.json`, so another marketplace can
