@@ -95,7 +95,8 @@ The `go` directive is the project's Go pin; this step moves it and every other G
       line moves to the target.
     - **Hugo modules:** left alone.
 3. **Move the other pins** to the target, keeping each one's flavour and precision: the `golang` images
-   (`golang:1.27.4-trixie` → `golang:1.27.5-trixie`, `golang:1.27-alpine` → `golang:1.28-alpine`), `.go-version`,
+   (`golang:1.27.4-trixie` → `golang:1.27.5-trixie`, `golang:1.27-alpine` → `golang:1.28-alpine`; the OS release in
+   a flavour moves as in Phase 4 step 3, e.g. `golang:1.27.4-bookworm` → `golang:1.27.5-trixie`), `.go-version`,
    the `golang` line of `.tool-versions`, and `go-version` inputs with a single version (`1.27.4`, or `1.27.x` with the
    minor moved). A `go-version` matrix that tests several Go versions (typical for libraries) stays as it is: report
    the newer release instead. In a library, the pins may be newer than the `go` directive; that is fine.

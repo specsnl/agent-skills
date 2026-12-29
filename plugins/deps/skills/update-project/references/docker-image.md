@@ -221,8 +221,9 @@ the update. Never create a release section or a tag: releasing is up to a person
   `## Decisions and skipped steps`. When the check can't run (no Docker), stay on the current major and record the
   new one as "not verified". A stage that only provides a tool binary (e.g. `FROM ghcr.io/astral-sh/uv:… AS uv`) has
   no runtime line.
-- **The OS release:** a Debian or Ubuntu codename (`trixie`, `noble`) stays; a newer one is reported. Alpine moves to
-  its latest release, together with the `apk` pins.
+- **The OS release:** a Debian or Ubuntu codename (`trixie`, `noble`) stays; a newer one is reported. That differs
+  from Phase 4 step 3, which moves it in other projects: the users of the image build on its OS release. Alpine
+  moves to its latest release, together with the `apk` pins.
 - **Compound tags** carry more than one version (`python:3.14.11-alpine3.25`,
   `ghcr.io/astral-sh/uv:0.13.15-python3.15-alpine3.23`, `debian:trixie-20261123-slim`): each version in it follows
   its own rule, and the result must be a published tag. Pick the newest published tag with the same shape (the same

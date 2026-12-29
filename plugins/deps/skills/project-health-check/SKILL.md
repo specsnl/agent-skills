@@ -175,7 +175,9 @@ Cheap extra checks. Each one is optional: skip it when it can't run, and say so.
 
 - **End-of-life status** of each layer's language, runtime and framework, from the endoflife.date API (the source
   the `docker:php-images` skill uses): `https://endoflife.date/api/v1/products/<product>/`, with the products each
-  layer names. Report the active-support and security-support end dates of the versions in use.
+  layer names. Report the active-support and security-support end dates of the versions in use. Include the
+  stateful service images the project pins (databases, caches, queues, search engines, e.g. in a Compose file) with
+  their newer majors: `deps:update-project` keeps those on their major, so a new major only shows up here.
 - **Abandoned and deprecated packages** that weren't covered in Phase 3 or 4.
 - **Staleness.** Report, without changing anything, what `deps:update-project` would bump: the language and package
   manager versions (the layers' version steps), Docker images and pinned tool versions (its "Docker Images and Pinned
