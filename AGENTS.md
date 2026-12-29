@@ -51,6 +51,11 @@ remote entry. Version bumps and other changes inside a plugin reach it without a
 that adds, removes or renames a plugin, or changes a plugin's description, run the `general:sync-public-plugins`
 skill (`task marketplace:sync`) in `specsnl/agent-skills-private`.
 
+## The skill list in context is authoritative
+
+The skill list in your context decides which skills are available. Never conclude from a filesystem search that a
+skill doesn't exist; the root `README.md` (Troubleshooting) says where plugin skills live on disk.
+
 ## Skills and commands never dead-end
 
 New and changed skills and commands must not end in "stop and ask" or "abort". Every stop needs an explicit
