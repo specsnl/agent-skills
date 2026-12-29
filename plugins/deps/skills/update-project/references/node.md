@@ -79,10 +79,11 @@ PR body bullet: `Updated <pm> dependencies`.
 ## Image rules (Phase 4)
 
 None of its own. A `node` image (e.g. the Go template's `node` service) is bumped by Phase 4 like any other image,
-keeping its flavour (e.g. `-trixie`). Move it to the newest **LTS** major at most, never to a Current (odd) major:
-endoflife.date lists which majors are LTS (`https://endoflife.date/api/v1/products/nodejs/`). When the project pins a
-Node major elsewhere (`.nvmrc`, `.node-version`, `engines.node`, `node-version` in the workflows), keep the image on
-that major and report the newer LTS major instead.
+keeping its flavour (e.g. `-slim`; the OS release in it moves, as Phase 4 step 3 says). Move it to the newest
+**LTS** major at most, never to a Current (odd) major: endoflife.date lists which majors are LTS
+(`https://endoflife.date/api/v1/products/nodejs/`). When the project pins a Node major elsewhere (`.nvmrc`,
+`.node-version`, `engines.node`, `node-version` in the workflows), keep the image on that major and report the newer
+LTS major instead.
 
 ## Audit and outdated (Phase 8)
 

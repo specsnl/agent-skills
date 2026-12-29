@@ -338,13 +338,35 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
     5. An `ARG` pin without a version-source comment is not bumped: list it in the Phase 8 summary as "not checked
        (no version source)".
 3. **Pick the version.** The latest stable version (no `rc`, `beta`, `alpha`, `dev`, `nightly` or `preview`) that
-   matches the current **flavour** and **precision** of the pin: keep suffixes such as `-alpine`, `-trixie`,
-   `-bookworm`, `-slim`, `-musl` or `-non-root`, and keep the number of version components (`8.0-bookworm` stays a
-   minor tag, `1.38.0-musl` stays a patch tag). Floating tags (`latest`, `stable`, `lts`) stay as they are, apart from
-   a layer's migration rules.
+   matches the current **flavour** and **precision** of the pin: keep suffixes such as `-alpine`, `-slim`, `-fpm`,
+   `-musl` or `-non-root` (only the OS release in a flavour moves, see below), and keep the number of version
+   components (`8.0-bookworm` stays a minor tag, `1.38.0-musl` stays a patch tag). Floating tags (`latest`, `stable`,
+   `lts`) stay as they are, apart from a layer's migration rules.
     - **Tag shapes:** a flavour can also come first (`light-1.16.3` keeps `light-`), and a tag can carry more than
       one version (`3.14.11-alpine3.25`, `trixie-20261123-slim`). Pick the newest *published* tag with the same
       shape, never a constructed one; a date stamp moves to the newest date with the same codename and suffix.
+    - **The OS release in a flavour moves.** A flavour that names a release of the OS the image is built on
+      (`-bookworm`, `-slim-bookworm`, `-noble`, `-alpine3.22`) moves to the newest stable release of that OS: when
+      `postgres:16-bookworm` and `postgres:16-trixie` both exist, the pin becomes `postgres:16-trixie`. Pick the
+      version first, among the tags of every release of that OS, then take the newest OS release that version is
+      published with. The OS release also moves when the version stays where it is (already the latest, a stateful
+      service on its major, an ignored update type). The OS itself and the rest of the flavour stay: Debian doesn't
+      become Alpine, and `-slim-bookworm` becomes `-slim-trixie`.
+        - Order the releases with endoflife.date (`https://endoflife.date/api/v1/products/<product>/` for `debian`,
+          `ubuntu` and `alpine-linux`: the `codename` or `name` and the `releaseDate` of each release). Take only a
+          release it lists as released, never Debian testing or `sid`, or Alpine `edge`. When the lookup fails,
+          keep the OS release and record it.
+        - Never go back to an older OS release, and never construct a tag: when the picked version has no tag with
+          a newer OS release, the flavour stays.
+        - The codename of an OS image itself (`debian:trixie-slim`) is its version, not a flavour: this rule
+          doesn't apply to it.
+        - A new OS release brings new system libraries. When the rebuild (step 6) or the checks fail because of it
+          (e.g. a Dockerfile built on the image installs an `apt` package that no longer exists), keep the old
+          release for that pin and report the newer one.
+        - Name every OS release move in the PR body's `## Decisions and skipped steps`. For a PostgreSQL image on
+          Debian or Ubuntu, add what it means for existing data: the new release has a newer glibc, so a volume
+          created on the old one reports a collation version mismatch until its databases are reindexed or the
+          volume is recreated.
     - **Version comparison:** compare the found version with the current version. If the new version is **lower**
       than the current version, use the following concrete fallbacks:
         - For Docker Hub images: query the tags endpoint directly sorted by last_updated (step 2). Pick the
@@ -370,8 +392,8 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
       ended and `eolFrom` when. Look a product up when the pick is on another line than the pin (a new major or
       minor series), and for every pin that is held back (see "Report what was held back" below).
         - When the line of the pick is end of life, take the newest published tag with the same shape on a line
-          that isn't. This happens when the newer lines are only published with another flavour (e.g. the newest
-          `-bookworm` tag belongs to a line that has ended, while the newer lines are `-trixie` only).
+          that isn't. This happens when the newer lines are only published with another flavour (e.g. the image
+          stopped publishing `-alpine` tags, so the newest one belongs to a line that has ended).
         - When there is no such tag above the current line, stay on the current line, on its latest release, and
           report the newer lines, with the flavour they need, as a suggestion.
         - When the current line itself is end of life and the pin can't leave it (a stateful service, an `ignore`
@@ -384,11 +406,12 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
       `dependency-name` matches the image (it can hold a `*` wildcard), and pick the newest version it still allows:
       with `update-types: ["version-update:semver-major"]` the pin stays on its major, with
       `version-update:semver-minor` as well on its minor; `versions` rules out the listed versions and ranges; an
-      entry with only a `dependency-name` holds the image back completely. The same image pinned in a file
-      Dependabot doesn't cover (e.g. a workflow's `services:`) follows the same entry, so the pins stay in step.
-      An ignored update is still reported, like the major of a stateful service (see the next rule).
-    - **Report what was held back.** Every pin that one of these three rules keeps below the newest version is
-      listed in Phase 8 and in the PR body's `## Decisions and skipped steps`, whatever the reason, with:
+      entry with only a `dependency-name` holds the image back completely, its OS release included. The same image
+      pinned in a file Dependabot doesn't cover (e.g. a workflow's `services:`) follows the same entry, so the pins
+      stay in step. An ignored update is still reported, like the major of a stateful service (see the next rule).
+    - **Report what was held back.** Every pin that the stateful, end-of-life or `ignore` rule keeps below the
+      newest version is listed in Phase 8 and in the PR body's `## Decisions and skipped steps`, whatever the
+      reason, with:
         - the rule that held it back (a stateful service, the `ignore` rule, an end-of-life line);
         - the newer versions that are available: the newest version of each newer line, in the shape of the pin
           (`18 and 19 are available`), and the newest version within the current line when the pin stays behind
@@ -682,6 +705,9 @@ selected).
   - Kept `postgres` on 17 (a stateful service): 18 and 19 are available, 17 is supported until 2029-11-08
   - Kept `redis` on 8.8 (the Dependabot config ignores its major and minor updates): 8.10 and 8.12 are available,
     8.8 is supported until 2027-01-29
+  - Moved `postgres` from `16-bookworm` to `16-trixie`: an existing local volume reports a collation version
+    mismatch until its databases are reindexed (`REINDEX DATABASE <name>`, then
+    `ALTER DATABASE <name> REFRESH COLLATION VERSION`) or the volume is recreated
   - Replaces #<n>, which is closed
 
   ## Test plan
@@ -698,7 +724,8 @@ selected).
   [References to the repository itself](#references-to-the-repository-itself)), and leave out the part about the
   internal references when they weren't bumped. Only include the
   `## Decisions and skipped steps` section when there is something to list: every skipped or isolated phase or
-  step, held-back dependency, image or action kept below the newest version (Phase 4 step 3), chosen
+  step, held-back dependency, image or action kept below the newest version and OS release move (Phase 4 step 3),
+  chosen
   source or branch name other than the defaults, replaced PR, worktree Docker decision (Phase 2), cache volume
   ownership change, and skill-gap issue filed.
 - **Replace the PRs of earlier runs** found in Phase 1 step 4, once the new PR exists: close each one with a comment
