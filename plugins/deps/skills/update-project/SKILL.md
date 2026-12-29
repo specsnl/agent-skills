@@ -486,9 +486,11 @@ On failure, isolate this phase (see [Failure handling](#failure-handling)).
       `*-version-file` inputs: the Go layer moves `go-version` together with `go.mod`, and a PHP or Node version
       change is a project of its own;
     - inputs already bumped with their pinned partner in Phase 4.
-4. Update any outdated action versions and tool inputs in-place across all scanned files.
+4. Update any outdated action versions and tool inputs in-place across all scanned files. When the repository tracks
+   `.github/workflows/actions.lock`, re-lock before the commit, also when no version changed: see
+   [The workflow lockfile](#the-workflow-lockfile) below.
 5. Check `git status` for all changed files. Stage only files directly related to GitHub Actions updates (the
-workflows and action files from step 1) and commit. Commit message:
+workflows and action files from step 1, and the workflow lockfile) and commit. Commit message:
 `<type>(ci): Updated GitHub Actions versions`. For any remaining unrelated changed files, commit them separately
 with a descriptive message.
 6. If there are no changes, skip the commit step and continue with the runner images below.
@@ -522,6 +524,38 @@ commit. Commit message: `<type>(ci): Updated GitHub Actions runner images`.
 
 On failure, isolate this phase (see [Failure handling](#failure-handling)).
 
+### The workflow lockfile
+
+Only for a repository that tracks `.github/workflows/actions.lock`. That file locks the actions of the workflows it
+lists, with the actions those use in turn, to a commit
+([documentation](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles)). A changed
+`uses:` without a matching entry makes the lockfile invalid, so the workflow and the lockfile always go in the same
+commit. Never create a lockfile, add a workflow to it or edit it by hand: adopting it is the project's decision.
+
+1. The **locked workflows** are the paths under the `workflows:` key of the lockfile. Pass them to every command below:
+   an error in any other workflow would block the run.
+2. The commands need the [`gh-actions-lock`](https://github.com/github/gh-actions-lock) extension of `gh`
+   (`gh extension list`). When it is missing, or too old for the lockfile (exit code 2), install the latest one for
+   this run only, without touching the user's extensions: set `XDG_DATA_HOME` to a new temporary directory for
+   `gh extension install github/gh-actions-lock` and for the commands below.
+3. Re-lock from the repository root:
+   `gh actions-lock --relock --no-onboard --no-narrow --no-interactive <locked workflows>`.
+    - `--relock` also moves a major tag or branch that stayed the same (`@v7`) to its current commit.
+    - `--no-onboard` keeps the other workflows out of the lockfile.
+    - `--no-narrow` keeps the ref's style; without it, `@v7` can become `@v7.0.1`.
+    - Add `--ignore-local-actions` only when the run reports a `local action` error that the lockfile on `<default>`
+      has too. Don't rewrite `./` references to `$/`; recommend it in the report.
+4. An error means that nothing was written. Restore the ref of each action the errors name and run step 3 again, so the
+   other updates still go through. List each restored action, with the error, in the PR body. Never pass
+   `--accept-moved`: it trusts a commit that is no longer in the action's history, which a person has to review.
+5. Check the result: `gh actions-lock --verify --no-onboard --no-interactive <locked workflows>` (with
+   `--ignore-local-actions` when step 3 needed it) has to exit with 0.
+
+When the extension can't be installed or the lockfile can't be made valid, restore the lockfile, the locked workflows
+and the action files they use, keep the updates of the other files, and list the held-back updates in the PR body.
+
+Reusable workflows (`jobs.<job_id>.uses`) and container images are not in the lockfile and are updated as usual.
+
 ### References to the repository itself
 
 Only for a repository that publishes actions or reusable workflows and calls them by its own tag, e.g. `build.yml` in
@@ -532,7 +566,10 @@ calls the previous tag, the update never reaches the consumers.
 1. Find the references with the `<owner>/<repo>` of the `origin` remote:
    `git grep -nIiE 'uses:.*<owner>/<repo>(/[^@[:space:]]+)?@' -- '*.yml' '*.yaml'`. None: skip this section. Local
    references (`uses: ./…`) have no version and need nothing. Leave a branch (`@main`), a major tag (`@v3`) and a
-   commit SHA as they are; list a SHA in the report, since the SHA of the next release isn't known yet.
+   commit SHA as they are; list a SHA in the report, since the SHA of the next release isn't known yet. Also leave a
+   reference to an action in a step of a [locked workflow](#the-workflow-lockfile), or in an action file it uses: the
+   next tag doesn't exist yet, so it can't be locked. List it in the report with the recommendation to call the action
+   as `$/<path>`, which needs neither a version nor a lockfile entry.
 2. Find the latest released version: the highest stable tag in the versioning scheme of the references
    (`gh api repos/<owner>/<repo>/tags --paginate --jq '.[].name'`).
 3. Decide whether to bump, from the files this run changed (`git diff --name-only <source>...HEAD`):
@@ -546,8 +583,8 @@ calls the previous tag, the update never reaches the consumers.
    Without rules it is a **patch** release. When someone can answer (see `code:autonomous-execution`), offer patch
    (recommended) and minor; without an answer, use patch. Never choose a major version: when an update looks breaking
    for the consumers (e.g. an input or output of a published action changed), say so in the PR body.
-5. Set every reference from step 1 with a full version to the next version, all in one commit. Also update the
-   examples in the documentation that name the latest released version
+5. Set every reference from step 1 with a full version, except the ones step 1 leaves, to the next version, all in one
+   commit. Also update the examples in the documentation that name the latest released version
    (`git grep -nIiF '<owner>/<repo>' -- '*.md'`, only the ones with `@<latest>`), but not a changelog, a migration
    guide or another text about an older version. Commit message:
    `<type>(ci): Bumped the internal version references to <next>`.
@@ -708,6 +745,7 @@ selected).
   - Moved `postgres` from `16-bookworm` to `16-trixie`: an existing local volume reports a collation version
     mismatch until its databases are reindexed (`REINDEX DATABASE <name>`, then
     `ALTER DATABASE <name> REFRESH COLLATION VERSION`) or the volume is recreated
+  - Kept `owner/action` on v2.1.0 (v3.0.0 is available): `gh actions-lock` can't lock it, <error>
   - Replaces #<n>, which is closed
 
   ## Test plan
