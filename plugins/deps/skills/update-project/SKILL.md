@@ -72,11 +72,11 @@ skill-gap issue.
 
 ## Commit Strategy
 
-When committing changes at the end of each phase, only stage files that are directly related to that phase's
-purpose. If other files have changed that are unrelated to the phase (e.g., a markdown file or documentation updated
-as a side-effect of running a command), commit those separately with a descriptive commit message that reflects what
-those changes actually are. Never bundle unrelated changes into a phase commit. Use the `github:create-commit` skill for every
-commit.
+Every "Commit" step below works the same way. Check `git status` for all changed and new files, stage only the ones
+that belong to the step, and commit them with the message it gives. Files that changed as a side-effect (e.g.
+documentation updated by a command) go in separate commits, one per logical group, with a message that describes them
+(e.g. `docs: Updated AGENTS.md`). Without changes there is no commit, and the run moves on. Use the
+`github:create-commit` skill for every commit.
 
 Commit messages, the PR body and the report name the command that actually ran, not the Specs task name (e.g.
 `composer run-script fix` rather than `task composer:script:fixstyle` when the project has no such task).
@@ -194,7 +194,7 @@ that PR instead. When `gh` can't list the PRs, record it and continue without re
     - **Dirty working tree:** leave the changes untouched and run the whole update in a fresh worktree instead:
     `git worktree add -b <branch> <path> <source>` (e.g. a sibling directory `../<repo>-vendor-updates`). Run
     every later phase in that worktree. Before starting anything there, isolate its Docker environment from the main
-    checkout (see [Worktree runs](#worktree-runs-isolate-the-docker-environment) in Phase 2). Once the branch is
+    checkout (see [Worktree runs](references/worktree-docker.md)). Once the branch is
     pushed, take down the stack this run started, as described there, and remove the worktree
     (`git worktree remove <path>`).
 6. **Credentials.** Run the "Credentials" section of each layer (e.g. Composer's private repositories). A layer
@@ -203,6 +203,10 @@ whose credentials are missing skips its update and audit steps; the other layers
 Always branch from the chosen source (see step 2).
 
 ## Phase 2 --- Environment Preparation
+
+**A run in a worktree** (Phase 1 step 5) of a project with Compose files follows
+[Worktree runs](references/worktree-docker.md) before step 2 and at the end of the run. Without it, starting or
+resetting the project can wipe the user's local database.
 
 1. Invoke `code:executing-commands` to confirm how commands run in
 this project (and, with a Taskfile, which task targets are available) before running any commands.
@@ -221,52 +225,6 @@ When a step fails, try the next route `code:executing-commands` offers for it (e
 fails for a reason outside the project). When the environment still can't be prepared, skip the Phase 3 steps that
 run the project checks (the layers say which ones do) and all of Phase 4, continue with the others (the steps without
 checks, GitHub Actions, Dependabot), and record why.
-
-### Worktree runs: isolate the Docker environment
-
-Only for a run in a worktree (Phase 1 step 5) of a project with Compose files. Compose names its containers,
-networks, named volumes and built images after the *Compose project*. That name defaults to the directory name,
-which differs per worktree, but a project can pin it (a top-level `name:` in a Compose file, or
-`COMPOSE_PROJECT_NAME` in the environment or in the `.env`). With a pinned name the worktree drives the **same**
-stack as the main checkout: a first `task up` that runs a one-time setup (e.g. `migrate:fresh`) or Phase 4's
-`task reset` (which may run `down --volumes`) would wipe the user's local database, and `task build` would replace
-their locally built images. So before step 2 above:
-
-1. Give the worktree its own project name, whatever it resolves to now. A fresh worktree has no `.env` (git doesn't
-carry untracked files over), so a name pinned there only shows up once `task up` has created the file, and by then
-the one-time setup has run against that name. Read the main checkout's name
-(`docker compose config --format json | jq -r .name` there, with the `-f` files the Taskfile passes, if any) and
-export `COMPOSE_PROJECT_NAME=<name>-vendor-updates` for every command in the worktree: an exported value wins over
-a `.env` and over a top-level `name:`. When the worktree has or gets a `.env` that pins the name, replace the value
-there too (never edit the main checkout's `.env`).
-2. Check that it took effect: the same command in the worktree prints the new name, and the Taskfile doesn't pass
-its own `-p` / `--project-name` or set `COMPOSE_PROJECT_NAME` itself. Empty output or a failing command (e.g. a
-required `.env` that doesn't exist yet) proves nothing: create the `.env` from the project's template without
-starting anything (e.g. copy `.env.example`), set the name in it and check again. Count the name as unchanged when
-that still prints no name. When the worktree's stack later fails to start because the main stack holds the published
-ports, handle it as an environment that can't be prepared (above).
-3. Compare the volumes: a volume with an explicit `name:` keeps that name under every project name. Run
-`docker compose config --format json | jq -r '.volumes // {} | .[] | select(.external != true) | .name'` in both
-checkouts; a name that both print is shared. Leave it shared when it only holds cache data (see below). Otherwise,
-when that volume already exists (`docker volume inspect <volume>`), it holds the user's data: follow the rule of
-step 4 for a stack that belongs to the main checkout.
-4. When the name can't be changed, check whether the shared project already has resources:
-`docker compose ps --all --quiet` and
-`docker volume ls --quiet --filter label=com.docker.compose.project=<name>`. When either prints anything, the stack
-belongs to the main checkout. Run no Compose command against it from the worktree: no `up`, `build`, `run`, `exec`,
-`down` or reset, and no task that wraps one. `exec` runs in the main checkout's containers, whose bind mounts point
-at the main checkout, so an update would change the user's files instead of the worktree's. Treat it as an
-environment that can't be prepared (above), and run the steps that remain through a route of
-`code:executing-commands` that doesn't use Compose (its plain `docker run`, which mounts the worktree). Skip a step
-that has no such route, and record why. When both print nothing, continue, and record that the run used the main
-checkout's Compose project.
-5. At the end of the run, before removing the worktree, take down the stack this run started, from the worktree
-(`task down`, or `docker compose down`). A run that started nothing (steps 3 and 4) takes nothing down: under the shared
-name that command would stop and remove the main checkout's containers. Add `--volumes` only when the worktree had
-its own project name and shared no volume name (step 3): only then were all of those volumes created by this run.
-Read a `down` task first, and use `docker compose down` instead when it removes volumes that this run may not
-remove. In the PR body, mention that locally built images may have been replaced when the run shared the project
-name, or when a service with a `build:` sets an explicit `image:` (that tag doesn't depend on the project name).
 
 A named cache volume (an `external: true` volume such as a shared Composer, npm or corepack cache, or the project's
 own `cache` volume with the Go build and module caches) can be shared by several worktrees. When such a cache volume
@@ -300,10 +258,7 @@ dependencies follows the same procedure:
    instead). Commit what passes, and list each held-back
    dependency with the errors it caused in the PR body. When no culprit can be isolated, isolate the step instead (see
    [Failure handling](#failure-handling)).
-4. **Commit.** Check git status for all changed or newly tracked files. Stage only files directly related to the
-   step (the layer lists them) and commit with the layer's commit message. Commit any remaining unrelated files
-   separately per logical group with a descriptive message (e.g. `docs: Updated AGENTS.md`).
-5. If there are no changes, skip the commit and move on.
+4. **Commit** the files the layer lists, with the layer's commit message.
 
 On failure, isolate the step (see [Failure handling](#failure-handling)); the other steps and layers continue.
 
@@ -314,8 +269,8 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
     - All Dockerfiles found in Phase 0: the `FROM` lines (including every stage of a multi-stage build), images in
       `COPY --from=<image>` and `RUN --mount=from=<image>`, and `ARG` pins of tool versions (e.g.
       `ARG DOCKER_VERSION=29.8.0`) that have a version source (step 2).
-    - `.github/workflows/*.yml`: every pinned image, e.g. `container:` and `services:` images (like `mysql:`),
-      `uses: docker://<image>` steps, and images in `with:` inputs or `run:` scripts.
+    - `.github/workflows/*.yml` and `*.yaml`: every pinned image, e.g. `container:` and `services:` images (like
+      `mysql:`), `uses: docker://<image>` steps, and images in `with:` inputs or `run:` scripts.
     - The Taskfiles, when they reference images (e.g. a `docker run` of a pinned tool image).
     - Leave out the references a layer claims (e.g. the `golang` images, which the Go layer bumps together with
       `go.mod` in Phase 3), and apply the image rules of each layer. The Specsnl PHP image rules of the Composer
@@ -455,15 +410,9 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
    `code:executing-commands`. Skip this step when the project has no long-running Compose services and no `reset`
    task.
 8. Run the project checks (as in Phase 3).
-9. Check `git status` for all changed files. Stage only files directly related to the image and tool version updates
-   (e.g. the Compose files and Dockerfiles found in Phase 0, `.github/workflows/*.yml`, and the Taskfiles when a
-   reference was migrated there) and commit. Commit message: `<type>(deps): Updated Docker image versions`. For any
-   remaining unrelated changed files, commit them separately with a descriptive message. In a Docker image project,
-   the Dockerfiles get one commit per base image or tool instead, with their own checks (the "Update" section of the
+9. **Commit** the files from step 1: `<type>(deps): Updated Docker image versions`. In a Docker image project, the
+   Dockerfiles get one commit per base image or tool instead, with their own checks (the "Update" section of the
    [Docker image](references/docker-image.md#update) layer); this commit then holds the remaining references.
-10. If there are no changes, skip the commit step and move on to the next phase.
-
-On failure, isolate this phase (see [Failure handling](#failure-handling)).
 
 ## Phase 5 --- GitHub Actions Updates
 
@@ -501,15 +450,12 @@ On failure, isolate this phase (see [Failure handling](#failure-handling)).
 4. Update any outdated action versions and tool inputs in-place across all scanned files. When the repository tracks
    `.github/workflows/actions.lock`, re-lock before the commit, also when no version changed: see
    [The workflow lockfile](#the-workflow-lockfile) below.
-5. Check `git status` for all changed files. Stage only files directly related to GitHub Actions updates (the
-workflows and action files from step 1, and the workflow lockfile) and commit. Commit message:
-`<type>(ci): Updated GitHub Actions versions`. For any remaining unrelated changed files, commit them separately
-with a descriptive message.
-6. If there are no changes, skip the commit step and continue with the runner images below.
-7. Scan the same files for `runs-on:` runner labels. Besides plain labels (`runs-on: ubuntu-latest`), also check
+5. **Commit** the workflows and action files from step 1, with the workflow lockfile:
+`<type>(ci): Updated GitHub Actions versions`.
+6. Scan the same files for `runs-on:` runner labels. Besides plain labels (`runs-on: ubuntu-latest`), also check
 labels in arrays (`runs-on: [ubuntu-latest]`) and in `strategy.matrix` values that `runs-on` references through an
 expression (e.g. `runs-on: ${{ matrix.os }}`, or `${{ matrix.runner.os }}` for a matrix of objects).
-8. Determine the latest **generally available** version of each GitHub-hosted runner image:
+7. Determine the latest **generally available** version of each GitHub-hosted runner image:
     - The authoritative source is the "Available Images" table in the
     [actions/runner-images](https://github.com/actions/runner-images) README
     (`gh api repos/actions/runner-images/readme -H "Accept: application/vnd.github.raw"`). It lists every image
@@ -517,7 +463,7 @@ expression (e.g. `runs-on: ${{ matrix.os }}`, or `${{ matrix.runner.os }}` for a
     - Ignore images marked as beta, (public) preview or deprecated — only use stable, generally available labels.
     - Use the architecture column, not the label name, to determine a label's architecture. The naming is not
     consistent across OS families: `ubuntu-26.04-arm` is arm64, but `macos-26` is arm64 and `macos-26-intel` is x64.
-9. Update each GitHub-hosted runner label to the latest stable version for its OS family, architecture and size:
+8. Update each GitHub-hosted runner label to the latest stable version for its OS family, architecture and size:
     - Replace floating `-latest` labels with an explicit version, even when the `-latest` label already points to
     the newest image (e.g. `ubuntu-latest` → `ubuntu-26.04`, `macos-latest` → `macos-26`,
     `macos-latest-large` → `macos-26-large`).
@@ -530,11 +476,8 @@ expression (e.g. `runs-on: ${{ matrix.os }}`, or `${{ matrix.runner.os }}` for a
     leave it as is.
     - Leave self-hosted runners and custom labels (e.g. `self-hosted`, organization-defined larger runner names,
     runner `group:` configurations) untouched.
-10. Check `git status` for all changed files. Stage only files directly related to the runner image updates and
-commit. Commit message: `<type>(ci): Updated GitHub Actions runner images`.
-11. If there are no changes, skip the commit step and continue with the references to the repository itself below.
-
-On failure, isolate this phase (see [Failure handling](#failure-handling)).
+9. **Commit** the files with updated labels: `<type>(ci): Updated GitHub Actions runner images`.
+10. Continue with the references to the repository itself below.
 
 ### The workflow lockfile
 
@@ -553,41 +496,10 @@ in the same commit. Never edit the lockfile by hand or add a workflow to it.
 
 ### References to the repository itself
 
-Only for a repository that publishes actions or reusable workflows and calls them by its own tag, e.g. `build.yml` in
-`specsnl/github-actions` with `uses: specsnl/github-actions/build-image@3.2.1`. Such a reference has to name the
-version that is *about to be* released: when a new tag contains an updated `build-image` but its `build.yml` still
-calls the previous tag, the update never reaches the consumers.
-
-1. Find the references with the `<owner>/<repo>` of the `origin` remote:
-   `git grep -nIiE 'uses:.*<owner>/<repo>(/[^@[:space:]]+)?@' -- '*.yml' '*.yaml'`. None: skip this section. Local
-   references (`uses: ./…`) have no version and need nothing. Leave a branch (`@main`), a major tag (`@v3`) and a
-   commit SHA as they are; list a SHA in the report, since the SHA of the next release isn't known yet. Also leave an
-   action that a [locked workflow](#the-workflow-lockfile) uses, since a tag that doesn't exist yet can't be locked:
-   list it in the report and recommend calling it as `$/<path>`, without a version.
-2. Find the latest released version: the highest stable tag in the versioning scheme of the references
-   (`gh api repos/<owner>/<repo>/tags --paginate --jq '.[].name'`).
-3. Decide whether to bump, from the files this run changed (`git diff --name-only <source>...HEAD`):
-    - **A referenced action or workflow changed** (a file in the action's directory, or the reusable workflow
-      itself): bump, unless the references already name a version above the latest release. Then an unreleased bump is
-      already on `<default>`: keep it, and use that version in the post-merge task.
-    - **Only other published workflows or actions changed:** don't bump, but add the post-merge task, because
-      consumers only get the change with a new tag.
-    - **Neither changed:** skip the rest of this section.
-4. Choose the next version by the repository's own release rules when it documents them (e.g. `docs/releasing.md`).
-   Without rules it is a **patch** release. When someone can answer (see `code:autonomous-execution`), offer patch
-   (recommended) and minor; without an answer, use patch. Never choose a major version: when an update looks breaking
-   for the consumers (e.g. an input or output of a published action changed), say so in the PR body.
-5. Set every reference from step 1 with a full version, except the ones step 1 leaves, to the next version, all in one
-   commit. Also update the examples in the documentation that name the latest released version
-   (`git grep -nIiF '<owner>/<repo>' -- '*.md'`, only the ones with `@<latest>`), but not a changelog, a migration
-   guide or another text about an older version. Commit message:
-   `<type>(ci): Bumped the internal version references to <next>`.
-6. Add the post-merge task from [Final State](#final-state) to the PR body. Never create or push the tag: releasing is
-   up to a person after the merge. Until the tag exists, the new references on `<default>` don't resolve, so a check
-   that runs such a reference fails on the PR; name it in the PR body rather than reverting the bump.
-
-On failure, isolate this section: restore the references and list it in the PR body, with the note that they have to
-be bumped before the next release.
+A repository that publishes actions or reusable workflows can call them by its own tag. Find those references with the
+`<owner>/<repo>` of the `origin` remote:
+`git grep -nIiE 'uses:.*<owner>/<repo>(/[^@[:space:]]+)?@' -- '*.yml' '*.yaml'`. None: continue with Phase 6. Otherwise
+follow [References to the repository itself](references/own-actions.md), which bumps them to the next release.
 
 ## Phase 6 --- Dependabot Coverage
 
@@ -601,7 +513,7 @@ there is none, skip this phase entirely — do not create one.
     directory containing the file.
     - Docker Compose files (the same set found in Phase 0, e.g. `compose.yml`, `compose.*.yml`) →
     `docker-compose`, in the directory containing the file.
-    - `.github/workflows/*.yml` → `github-actions`, with directory `/` (Dependabot then scans `.github/workflows`
+    - `.github/workflows/*.yml` and `*.yaml` → `github-actions`, with directory `/` (Dependabot then scans `.github/workflows`
     itself, and an `action.yml` in the root). Action files in any other directory (`.github/actions/<name>/action.yml`,
     `<name>/action.yml`) are **not** covered by `/` — each directory with an action that has external `uses:`
     references needs its own entry (e.g. `/.github/actions/<name>`, `/<name>`) or a matching glob.
@@ -631,12 +543,7 @@ no `docker-compose` entry is missing coverage for its Compose images.
     - Do not change settings of existing entries beyond adding directories, and do not remove entries. If an
     entry points to a directory or ecosystem that no longer exists in the project, leave it in place and mention it
     in your final report.
-5. Check `git status` for all changed files. Stage only the Dependabot config and commit. Commit message:
-`<type>(ci): Updated Dependabot configuration`.
-6. If there is no Dependabot config or everything is already covered, skip the commit step and move on to the next
-phase.
-
-On failure, isolate this phase (see [Failure handling](#failure-handling)).
+5. **Commit** the Dependabot config: `<type>(ci): Updated Dependabot configuration`.
 
 ## Phase 7 --- Copyright Year
 
@@ -752,7 +659,7 @@ selected).
 
   Only include the runner images test plan item when the runner images were updated. Only include the
   `## Post-merge tasks` section when Phase 5 asks for it (see
-  [References to the repository itself](#references-to-the-repository-itself)), and leave out the part about the
+  [References to the repository itself](references/own-actions.md)), and leave out the part about the
   internal references when they weren't bumped. Only include the
   `## Decisions and skipped steps` section when there is something to list: every skipped or isolated phase or
   step, held-back dependency, image or action kept below the newest version and OS release move (Phase 4 step 3),
