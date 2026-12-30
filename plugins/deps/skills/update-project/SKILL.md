@@ -84,6 +84,18 @@ Commit messages, the PR body and the report name the command that actually ran, 
 **Commit type.** The commit messages below are written as `<type>(deps): …` and `<type>(ci): …`. Take `<type>`
 from the project's convention (Phase 0 step 7); the default is `chore`.
 
+## Requirements
+
+Check these before anything else:
+
+- `gh`, logged in: `gh auth status --active --hostname github.com`.
+- The `gh-actions-lock` extension (`gh extension list`), only when the repository tracks
+  `.github/workflows/actions.lock`.
+
+When one is missing, end the run here, before anything has changed, and report the command that fixes it: install
+[`gh`](https://cli.github.com/), `gh auth login`, or `gh extension install github/gh-actions-lock`. This is an
+intentional end state, not a skill gap.
+
 ## Phase 0 --- Project Detection
 
 Record what the project has before changing anything, so later phases can skip cleanly instead of failing. Use file
@@ -125,8 +137,6 @@ below refers to it as `<default>`; never assume `main`.
 7. **Commit type:** the `commit-message.prefix` of the Dependabot config (`.github/dependabot.yml` or `.yaml`) when
 its entries agree on one (e.g. `build` in the Go template); otherwise the type of the recent dependency commits on
 `<default>` (`git log origin/<default> -50 --format=%s`, matching `<type>(deps):`); otherwise `chore`.
-8. **GitHub access:** `gh auth status --active --hostname github.com`. When it fails, because `gh` is missing or not
-logged in, the whole run follows [Without `gh`](#without-gh), including the steps above that call `gh`.
 
 Summarize the findings in the output and continue; don't wait for a reply.
 
@@ -145,38 +155,6 @@ it runs in a container or on the host. Each layer adds its own rows.
 | Run the project checks      | `task checkall`           | the checks `github:ci-green-check` finds, with the layer's Checks |
 | Rebuild local Docker images | `task build` / `dc:build` | `docker compose build --pull` (see Phase 4 step 6)                |
 | Reset the environment       | `task reset`              | `docker compose down` followed by `docker compose up -d`          |
-
-### Without `gh`
-
-Only when `gh` is missing or not logged in. The run goes on with these replacements. Say so in the report, and
-recommend installing [`gh`](https://cli.github.com/) and running `gh auth login`.
-
-- **Default branch:** `git ls-remote --symref origin HEAD`.
-- **`gh api <path>` on a public repository** (releases, a README, topics): `curl` with `https://api.github.com/<path>`.
-  Without a login GitHub allows 60 requests per hour, so ask for each repository only once.
-- **Tags**, and any version lookup once that limit is reached (HTTP 403 or 429):
-  `GIT_TERMINAL_PROMPT=0 git ls-remote --tags --refs https://github.com/<owner>/<repo>`, which doesn't count towards
-  it. Take the highest stable tag. A private repository only answers when git has credentials for it; otherwise list
-  the pin as not checked.
-- **A connected GitHub MCP server** (the tool names below are those of the official
-  [`github/github-mcp-server`](https://github.com/github/github-mcp-server)) reads what the commands above can't: a
-  private repository, or anything after the request limit. Use `get_latest_release`, `list_releases`, `list_tags` and
-  `get_file_contents`, and `search_repositories` with `repo:<owner>/<repo>` and `minimal_output: false` for the topics,
-  the default branch and whether it is archived. Prefer the commands for public repositories: their output can be
-  filtered, while an MCP tool returns the whole file.
-- **Workflow lockfile:** the actions of the locked workflows stay as they are, see
-  [The workflow lockfile](#the-workflow-lockfile).
-- **Pull requests with a GitHub MCP server:** find the PRs of earlier runs with `list_pull_requests` (`state: open`,
-  `base: <default>`, `fields: ["number", "head"]`), with the branch names of Phase 1 step 4 and only when
-  `head.repo.full_name` is this repository. At the end, push the branch with `git push -u origin <branch>` and open the
-  PR with `create_pull_request`, following the title and body rules of [Final State](#final-state). Then replace each
-  earlier PR: `add_issue_comment` with the comment from Final State, and `update_pull_request` with `state: closed`.
-  When the PR can't be opened (e.g. a read-only server), close nothing and continue as without a server.
-- **Pull requests without one:** the PRs of earlier runs can't be listed or closed, so replace none. At the end, push
-  the branch with `git push -u origin <branch>`, and don't invoke `github:create-pr`. Write the PR body from
-  [Final State](#final-state) to a file outside the repository, and end the report with the title and the command that
-  opens the PR: `gh pr create --base <default> --head <branch> --title "<title>" --body-file <file>`. When the push
-  fails too, keep the local branch and put the push command in front of it.
 
 ## Phase 1 --- Repository Safety Checks
 
@@ -560,36 +538,18 @@ On failure, isolate this phase (see [Failure handling](#failure-handling)).
 
 ### The workflow lockfile
 
-Only for a repository that tracks `.github/workflows/actions.lock`. That file locks the actions of the workflows it
-lists, with the actions those use in turn, to a commit
-([documentation](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles)). A changed
-`uses:` without a matching entry makes the lockfile invalid, so the workflow and the lockfile always go in the same
-commit. Never create a lockfile, add a workflow to it or edit it by hand: adopting it is the project's decision.
+Only when the repository tracks `.github/workflows/actions.lock`, which
+[locks](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles) the actions of the
+workflows under its `workflows:` key to a commit. A changed `uses:` makes it invalid until it is re-locked, so both go
+in the same commit. Never edit the lockfile by hand or add a workflow to it.
 
-1. The **locked workflows** are the paths under the `workflows:` key of the lockfile. Pass them to every command below:
-   an error in any other workflow would block the run.
-2. The commands need the [`gh-actions-lock`](https://github.com/github/gh-actions-lock) extension of `gh`
-   (`gh extension list`). When it is missing, or too old for the lockfile (exit code 2), install the latest one for
-   this run only, without touching the user's extensions: set `XDG_DATA_HOME` to a new temporary directory for
-   `gh extension install github/gh-actions-lock` and for the commands below.
-3. Re-lock from the repository root:
-   `gh actions-lock --relock --no-onboard --no-narrow --no-interactive <locked workflows>`.
-    - `--relock` also moves a major tag or branch that stayed the same (`@v7`) to its current commit.
-    - `--no-onboard` keeps the other workflows out of the lockfile.
-    - `--no-narrow` keeps the ref's style; without it, `@v7` can become `@v7.0.1`.
-    - Add `--ignore-local-actions` only when the run reports a `local action` error that the lockfile on `<default>`
-      has too. Don't rewrite `./` references to `$/`; recommend it in the report.
-4. An error means that nothing was written. Restore the ref of each action the errors name and run step 3 again, so the
-   other updates still go through. List each restored action, with the error, in the PR body. Never pass
-   `--accept-moved`: it trusts a commit that is no longer in the action's history, which a person has to review.
-5. Check the result: `gh actions-lock --verify --no-onboard --no-interactive <locked workflows>` (with
-   `--ignore-local-actions` when step 3 needed it) has to exit with 0.
-
-When `gh` is missing or not logged in, the extension can't be installed, or the lockfile can't be made valid: restore
-the lockfile, the locked workflows and the action files they use, keep the updates of the other files, and list the
-held-back updates in the PR body.
-
-Reusable workflows (`jobs.<job_id>.uses`) and container images are not in the lockfile and are updated as usual.
+1. Re-lock from the repository root, with the paths of the locked workflows (an error in any other workflow would block
+   the run): `gh actions-lock --relock --no-onboard --no-narrow --no-interactive <paths>`. When it fails on a
+   `local action`, add `--ignore-local-actions` here and in step 3.
+2. An error means that nothing was written: restore the ref of each action it names, re-lock again, and list the action
+   with the error in the PR body. Never pass `--accept-moved`: it trusts a commit that is no longer in the action's
+   history, which a person has to review.
+3. `gh actions-lock --verify --no-onboard --no-interactive <paths>` has to exit with 0.
 
 ### References to the repository itself
 
@@ -601,10 +561,9 @@ calls the previous tag, the update never reaches the consumers.
 1. Find the references with the `<owner>/<repo>` of the `origin` remote:
    `git grep -nIiE 'uses:.*<owner>/<repo>(/[^@[:space:]]+)?@' -- '*.yml' '*.yaml'`. None: skip this section. Local
    references (`uses: ./…`) have no version and need nothing. Leave a branch (`@main`), a major tag (`@v3`) and a
-   commit SHA as they are; list a SHA in the report, since the SHA of the next release isn't known yet. Also leave a
-   reference to an action in a step of a [locked workflow](#the-workflow-lockfile), or in an action file it uses: the
-   next tag doesn't exist yet, so it can't be locked. List it in the report with the recommendation to call the action
-   as `$/<path>`, which needs neither a version nor a lockfile entry.
+   commit SHA as they are; list a SHA in the report, since the SHA of the next release isn't known yet. Also leave an
+   action that a [locked workflow](#the-workflow-lockfile) uses, since a tag that doesn't exist yet can't be locked:
+   list it in the report and recommend calling it as `$/<path>`, without a version.
 2. Find the latest released version: the highest stable tag in the versioning scheme of the references
    (`gh api repos/<owner>/<repo>/tags --paginate --jq '.[].name'`).
 3. Decide whether to bump, from the files this run changed (`git diff --name-only <source>...HEAD`):
@@ -780,7 +739,6 @@ selected).
   - Moved `postgres` from `16-bookworm` to `16-trixie`: an existing local volume reports a collation version
     mismatch until its databases are reindexed (`REINDEX DATABASE <name>`, then
     `ALTER DATABASE <name> REFRESH COLLATION VERSION`) or the volume is recreated
-  - Kept `owner/action` on v2.1.0 (v3.0.0 is available): `gh actions-lock` can't lock it, <error>
   - Replaces #<n>, which is closed
 
   ## Test plan

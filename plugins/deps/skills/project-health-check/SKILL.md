@@ -123,12 +123,11 @@ it).
 
 1. **Version path.** List every major between the current and the latest version (e.g. `2.x → 3.x → 4.x`). For each
    hop, read the upgrade guide (`UPGRADE*.md`), the CHANGELOG or the GitHub release notes (`gh release view` /
-   `gh api repos/<owner>/<repo>/releases`; each layer says where to find the source repository). When `gh` is
-   missing or not logged in, replace every `gh` call as "Without `gh`" in `../update-project/SKILL.md` says. Decide
-   whether the hops must be **phased** — e.g. major N introduces a deprecation layer that N+1 removes, so the code has
-   to move off the deprecated API while still on N — or whether a direct jump is safe. Propose the phases with a rough
-   effort estimate per hop (small: config or a few call sites; medium: a codemod plus manual fixes; large: an API
-   redesign across many files).
+   `gh api repos/<owner>/<repo>/releases`; each layer says where to find the source repository). Decide whether the
+   hops must be **phased** — e.g. major N introduces a deprecation layer that N+1 removes, so the code has to move off
+   the deprecated API while still on N — or whether a direct jump is safe. Propose the phases with a rough effort
+   estimate per hop (small: config or a few call sites; medium: a codemod plus manual fixes; large: an API redesign
+   across many files).
 2. **Usage footprint.** Search the tracked code (`git ls-files`, so `vendor/` and `node_modules/` are skipped) for
    what the layer lists. Count the files and call sites. Map the documented breaking changes to the call sites they
    actually affect, and note the ones that don't affect this project. Note where a codemod exists for the jump (each
