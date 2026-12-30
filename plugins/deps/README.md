@@ -47,6 +47,8 @@ major), generated Dockerfiles and changelog line, checked by building every imag
 repositories, with the PHP-specific rules of the `php-images` skill of the `docker` plugin. Failing updates are fixed
 or held back, never silenced, and earlier `vendor-updates` PRs are replaced. The ecosystem-specific parts live in its
 layer files: `references/composer.md`, `references/go.md`, `references/node.md` and `references/docker-image.md`.
+Two other parts are only read when they apply: `references/worktree-docker.md` (a run in a worktree of a project with
+Compose files) and `references/own-actions.md` (a repository that calls its own actions by tag).
 
 Claude: `/deps:update-project`
 

@@ -24,8 +24,8 @@ that still prints no name. When the worktree's stack later fails to start becaus
 ports, handle it as an environment that can't be prepared (Phase 2 of `../SKILL.md`).
 3. Compare the volumes: a volume with an explicit `name:` keeps that name under every project name. Run
 `docker compose config --format json | jq -r '.volumes // {} | .[] | select(.external != true) | .name'` in both
-checkouts; a name that both print is shared. Leave it shared when it only holds cache data (see Phase 2 of `../SKILL.md`). Otherwise,
-when that volume already exists (`docker volume inspect <volume>`), it holds the user's data: follow the rule of
+checkouts; a name that both print is shared. Leave it shared when it only holds cache data (see Phase 2 of
+`../SKILL.md`). Otherwise, when that volume already exists (`docker volume inspect <volume>`), it holds the user's data: follow the rule of
 step 4 for a stack that belongs to the main checkout.
 4. When the name can't be changed, check whether the shared project already has resources:
 `docker compose ps --all --quiet` and

@@ -5,10 +5,11 @@ Only for a repository that publishes actions or reusable workflows and calls the
 version that is *about to be* released: when a new tag contains an updated `build-image` but its `build.yml` still
 calls the previous tag, the update never reaches the consumers.
 
-1. Take the references that the command in Phase 5 of `../SKILL.md` found. Local references (`uses: ./…`) have no version and need nothing. Leave a branch (`@main`), a major tag (`@v3`) and a
-   commit SHA as they are; list a SHA in the report, since the SHA of the next release isn't known yet. Also leave an
-   action that a [locked workflow](../SKILL.md#the-workflow-lockfile) uses, since a tag that doesn't exist yet can't be locked:
-   list it in the report and recommend calling it as `$/<path>`, without a version.
+1. Take the references that the command in Phase 5 of `../SKILL.md` found. Local references (`uses: ./…`) have no
+   version and need nothing. Leave a branch (`@main`), a major tag (`@v3`) and a commit SHA as they are; list a SHA in
+   the report, since the SHA of the next release isn't known yet. Also leave an action that a
+   [locked workflow](../SKILL.md#the-workflow-lockfile) uses, since a tag that doesn't exist yet can't be locked: list
+   it in the report and recommend calling it as `$/<path>`, without a version.
 2. Find the latest released version: the highest stable tag in the versioning scheme of the references
    (`gh api repos/<owner>/<repo>/tags --paginate --jq '.[].name'`).
 3. Decide whether to bump, from the files this run changed (`git diff --name-only <source>...HEAD`):

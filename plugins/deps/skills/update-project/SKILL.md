@@ -269,8 +269,8 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
     - All Dockerfiles found in Phase 0: the `FROM` lines (including every stage of a multi-stage build), images in
       `COPY --from=<image>` and `RUN --mount=from=<image>`, and `ARG` pins of tool versions (e.g.
       `ARG DOCKER_VERSION=29.8.0`) that have a version source (step 2).
-    - `.github/workflows/*.yml` and `*.yaml`: every pinned image, e.g. `container:` and `services:` images (like `mysql:`),
-      `uses: docker://<image>` steps, and images in `with:` inputs or `run:` scripts.
+    - `.github/workflows/*.yml` and `*.yaml`: every pinned image, e.g. `container:` and `services:` images (like
+      `mysql:`), `uses: docker://<image>` steps, and images in `with:` inputs or `run:` scripts.
     - The Taskfiles, when they reference images (e.g. a `docker run` of a pinned tool image).
     - Leave out the references a layer claims (e.g. the `golang` images, which the Go layer bumps together with
       `go.mod` in Phase 3), and apply the image rules of each layer. The Specsnl PHP image rules of the Composer
