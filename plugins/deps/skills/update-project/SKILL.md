@@ -125,6 +125,8 @@ below refers to it as `<default>`; never assume `main`.
 7. **Commit type:** the `commit-message.prefix` of the Dependabot config (`.github/dependabot.yml` or `.yaml`) when
 its entries agree on one (e.g. `build` in the Go template); otherwise the type of the recent dependency commits on
 `<default>` (`git log origin/<default> -50 --format=%s`, matching `<type>(deps):`); otherwise `chore`.
+8. **GitHub access:** `gh auth status --active --hostname github.com`. When it fails, because `gh` is missing or not
+logged in, the whole run follows [Without `gh`](#without-gh), including the steps above that call `gh`.
 
 Summarize the findings in the output and continue; don't wait for a reply.
 
@@ -143,6 +145,25 @@ it runs in a container or on the host. Each layer adds its own rows.
 | Run the project checks      | `task checkall`           | the checks `github:ci-green-check` finds, with the layer's Checks |
 | Rebuild local Docker images | `task build` / `dc:build` | `docker compose build --pull` (see Phase 4 step 6)                |
 | Reset the environment       | `task reset`              | `docker compose down` followed by `docker compose up -d`          |
+
+### Without `gh`
+
+Only when `gh` is missing or not logged in. The run goes on with these replacements. Say so in the report, and
+recommend installing [`gh`](https://cli.github.com/) and running `gh auth login`.
+
+- **Default branch:** `git ls-remote --symref origin HEAD`.
+- **`gh api <path>` on a public repository** (releases, a README, topics): `curl` with `https://api.github.com/<path>`.
+  Without a login GitHub allows 60 requests per hour, so ask for each repository only once.
+- **Tags**, and any version lookup once that limit is reached (HTTP 403 or 429):
+  `GIT_TERMINAL_PROMPT=0 git ls-remote --tags --refs https://github.com/<owner>/<repo>`, which doesn't count towards
+  it. Take the highest stable tag. A private repository only answers when git has credentials for it; otherwise list the pin as not checked.
+- **Workflow lockfile:** the actions of the locked workflows stay as they are, see
+  [The workflow lockfile](#the-workflow-lockfile).
+- **Pull requests:** the PRs of earlier runs can't be listed or closed, so replace none. At the end, push the branch
+  with `git push -u origin <branch>`, and don't invoke `github:create-pr`. Write the PR body from
+  [Final State](#final-state) to a file outside the repository, and end the report with the title and the command that
+  opens the PR: `gh pr create --base <default> --head <branch> --title "<title>" --body-file <file>`. When the push
+  fails too, keep the local branch and put the push command in front of it.
 
 ## Phase 1 --- Repository Safety Checks
 
@@ -551,8 +572,9 @@ commit. Never create a lockfile, add a workflow to it or edit it by hand: adopti
 5. Check the result: `gh actions-lock --verify --no-onboard --no-interactive <locked workflows>` (with
    `--ignore-local-actions` when step 3 needed it) has to exit with 0.
 
-When the extension can't be installed or the lockfile can't be made valid, restore the lockfile, the locked workflows
-and the action files they use, keep the updates of the other files, and list the held-back updates in the PR body.
+When `gh` is missing or not logged in, the extension can't be installed, or the lockfile can't be made valid: restore
+the lockfile, the locked workflows and the action files they use, keep the updates of the other files, and list the
+held-back updates in the PR body.
 
 Reusable workflows (`jobs.<job_id>.uses`) and container images are not in the lockfile and are updated as usual.
 
