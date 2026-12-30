@@ -156,11 +156,24 @@ recommend installing [`gh`](https://cli.github.com/) and running `gh auth login`
   Without a login GitHub allows 60 requests per hour, so ask for each repository only once.
 - **Tags**, and any version lookup once that limit is reached (HTTP 403 or 429):
   `GIT_TERMINAL_PROMPT=0 git ls-remote --tags --refs https://github.com/<owner>/<repo>`, which doesn't count towards
-  it. Take the highest stable tag. A private repository only answers when git has credentials for it; otherwise list the pin as not checked.
+  it. Take the highest stable tag. A private repository only answers when git has credentials for it; otherwise list
+  the pin as not checked.
+- **A connected GitHub MCP server** (the tool names below are those of the official
+  [`github/github-mcp-server`](https://github.com/github/github-mcp-server)) reads what the commands above can't: a
+  private repository, or anything after the request limit. Use `get_latest_release`, `list_releases`, `list_tags` and
+  `get_file_contents`, and `search_repositories` with `repo:<owner>/<repo>` and `minimal_output: false` for the topics,
+  the default branch and whether it is archived. Prefer the commands for public repositories: their output can be
+  filtered, while an MCP tool returns the whole file.
 - **Workflow lockfile:** the actions of the locked workflows stay as they are, see
   [The workflow lockfile](#the-workflow-lockfile).
-- **Pull requests:** the PRs of earlier runs can't be listed or closed, so replace none. At the end, push the branch
-  with `git push -u origin <branch>`, and don't invoke `github:create-pr`. Write the PR body from
+- **Pull requests with a GitHub MCP server:** find the PRs of earlier runs with `list_pull_requests` (`state: open`,
+  `base: <default>`, `fields: ["number", "head"]`), with the branch names of Phase 1 step 4 and only when
+  `head.repo.full_name` is this repository. At the end, push the branch with `git push -u origin <branch>` and open the
+  PR with `create_pull_request`, following the title and body rules of [Final State](#final-state). Then replace each
+  earlier PR: `add_issue_comment` with the comment from Final State, and `update_pull_request` with `state: closed`.
+  When the PR can't be opened (e.g. a read-only server), close nothing and continue as without a server.
+- **Pull requests without one:** the PRs of earlier runs can't be listed or closed, so replace none. At the end, push
+  the branch with `git push -u origin <branch>`, and don't invoke `github:create-pr`. Write the PR body from
   [Final State](#final-state) to a file outside the repository, and end the report with the title and the command that
   opens the PR: `gh pr create --base <default> --head <branch> --title "<title>" --body-file <file>`. When the push
   fails too, keep the local branch and put the push command in front of it.
