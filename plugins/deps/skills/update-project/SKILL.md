@@ -277,119 +277,86 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
       layer ("Image rules" in `references/composer.md`) apply to every `ghcr.io/specsnl/php*` reference, also in a
       project without a `composer.json`.
 2. **Find the version source** of each pin, in this order:
-    1. **A version-source comment.** A comment directly above the pin that points at where its versions are
-       published, e.g. `# Latest version: https://hub.docker.com/_/golang/tags` (the Go template has one above every
-       pin). Use that source, through its API where there is one:
+    1. **A version-source comment** directly above the pin, e.g.
+       `# Latest version: https://hub.docker.com/_/golang/tags`. Read that source through its API where there is one:
         - `hub.docker.com/_/<image>/tags` →
           `https://hub.docker.com/v2/repositories/library/<image>/tags?page_size=100&ordering=last_updated`
-        - `hub.docker.com/r/<namespace>/<image>/tags` →
-          `https://hub.docker.com/v2/repositories/<namespace>/<image>/tags?page_size=100&ordering=last_updated`
-        - `github.com/<owner>/<repo>/releases[/latest]` → `gh api repos/<owner>/<repo>/releases/latest --jq .tag_name`
+        - `hub.docker.com/r/<namespace>/<image>/tags` → the same URL with `<namespace>` instead of `library`
+        - `github.com/<owner>/<repo>/releases[/latest]` or its `api.github.com` URL →
+          `gh api repos/<owner>/<repo>/releases/latest --jq .tag_name`
         - `github.com/<owner>/<repo>/tags` → `gh api repos/<owner>/<repo>/tags`
-        - `api.github.com/repos/<owner>/<repo>/releases/latest` → the same `gh api` call
         - `www.npmjs.com/package/<name>` → `https://registry.npmjs.org/<name>/latest` (`.version`)
         - `pypi.org/project/<name>` → `https://pypi.org/pypi/<name>/json` (`.info.version`)
         - `pecl.php.net/package/<name>` → `https://pecl.php.net/rest/r/<name>/allreleases.xml` (every release with
-          its stability, newest first; see "Compatibility with the runtime" in the
-          [Docker image](references/docker-image.md#compatibility-with-the-runtime) layer for the PHP requirement)
-        - any other page (e.g. a download directory such as `download.docker.com/linux/static/stable/`) → fetch it
-          and read the newest stable version from it
-    2. **Docker Hub images** (no registry host, or `docker.io`; e.g. `mysql`, `redis`, `axllent/mailpit`): the
-       Docker Hub tags API from the list above.
-    3. **`ghcr.io/<owner>/<repo>[/...]` images:** the GitHub Releases API of `<owner>/<repo>`, when that repository
-       publishes releases.
-    4. **Any other registry** (`gcr.io`, `quay.io`, `cgr.dev`, `registry.gitlab.com`, …), and the fallback for the
-       sources above: list the tags with `crane` through a pinned `docker run`:
+          its stability, newest first; the PHP requirement is under "Compatibility with the runtime" in the
+          [Docker image](references/docker-image.md#compatibility-with-the-runtime) layer)
+        - any other page (e.g. a download directory) → fetch it and read the newest stable version from it
+    2. **Docker Hub images** (no registry host, or `docker.io`): the Docker Hub tags API above.
+    3. **`ghcr.io/<owner>/<repo>[/...]` images:** the releases of `<owner>/<repo>`, when it publishes them.
+    4. **Any other registry**, and the fallback for the sources above: list the tags with
        `docker run --rm gcr.io/go-containerregistry/crane:<version> ls <registry>/<repository>` (`<version>`: the
        latest release of `google/go-containerregistry`).
     5. An `ARG` pin without a version-source comment is not bumped: list it in the Phase 8 summary as "not checked
        (no version source)".
-3. **Pick the version.** The latest stable version (no `rc`, `beta`, `alpha`, `dev`, `nightly` or `preview`) that
-   matches the current **flavour** and **precision** of the pin: keep suffixes such as `-alpine`, `-slim`, `-fpm`,
-   `-musl` or `-non-root` (only the OS release in a flavour moves, see below), and keep the number of version
-   components (`8.0-bookworm` stays a minor tag, `1.38.0-musl` stays a patch tag). Floating tags (`latest`, `stable`,
-   `lts`) stay as they are, apart from a layer's migration rules.
-    - **Tag shapes:** a flavour can also come first (`light-1.16.3` keeps `light-`), and a tag can carry more than
-      one version (`3.14.11-alpine3.25`, `trixie-20261123-slim`). Pick the newest *published* tag with the same
-      shape, never a constructed one; a date stamp moves to the newest date with the same codename and suffix.
-    - **The OS release in a flavour moves.** A flavour that names a release of the OS the image is built on
-      (`-bookworm`, `-slim-bookworm`, `-noble`, `-alpine3.22`) moves to the newest stable release of that OS: when
-      `postgres:16-bookworm` and `postgres:16-trixie` both exist, the pin becomes `postgres:16-trixie`. Pick the
-      version first, among the tags of every release of that OS, then take the newest OS release that version is
-      published with. The OS release also moves when the version stays where it is (already the latest, a stateful
-      service on its major, an ignored update type). The OS itself and the rest of the flavour stay: Debian doesn't
-      become Alpine, and `-slim-bookworm` becomes `-slim-trixie`.
-        - Order the releases with endoflife.date (`https://endoflife.date/api/v1/products/<product>/` for `debian`,
-          `ubuntu` and `alpine-linux`: the `codename` or `name` and the `releaseDate` of each release). Take only a
-          release it lists as released, never Debian testing or `sid`, or Alpine `edge`. When the lookup fails,
-          keep the OS release and record it.
-        - Never go back to an older OS release, and never construct a tag: when the picked version has no tag with
-          a newer OS release, the flavour stays.
-        - The codename of an OS image itself (`debian:trixie-slim`) is its version, not a flavour: this rule
-          doesn't apply to it.
-        - A new OS release brings new system libraries. When the rebuild (step 6) or the checks fail because of it
-          (e.g. a Dockerfile built on the image installs an `apt` package that no longer exists), keep the old
-          release for that pin and report the newer one.
-        - Name every OS release move in the PR body's `## Decisions and skipped steps`. For a PostgreSQL image on
-          Debian or Ubuntu, add what it means for existing data: the new release has a newer glibc, so a volume
-          created on the old one reports a collation version mismatch until its databases are reindexed or the
-          volume is recreated.
-    - **Version comparison:** compare the found version with the current version. If the new version is **lower**
-      than the current version, use the following concrete fallbacks:
-        - For Docker Hub images: query the tags endpoint directly sorted by last_updated (step 2). Pick the
-          latest stable tag that matches the current flavour.
-        - For `ghcr.io` images: try the GitHub Releases API as the fallback, then `crane ls`.
-        - If you still cannot find a version **equal to or newer** than the current one, record this discrepancy in
-          the report and skip updating that pin.
-    - **Stateful services stay on their major.** The image of a service that keeps the project's data, i.e. a
-      database, cache, queue or search engine (e.g. `mysql`, `mariadb`, `postgres`, `mongo`, `redis`, `valkey`,
-      `memcached`, `rabbitmq`, `kafka`, `elasticsearch`, `opensearch`, `meilisearch`, and an image built on one, such
-      as `postgis/postgis` or `pgvector/pgvector`), stays on its current major version, wherever it is pinned (a
-      Compose service, a workflow's `services:`, a `FROM` line). A new major often can't read the data directory of
-      the previous one, so existing local volumes break without a data migration, and the pin usually mirrors the
-      version that runs in production. Pick the latest stable version within the current major, with the same
-      flavour and precision; a major tag (`postgres:17-alpine`) stays as it is. In a tag with more than one version,
-      this goes for the version of the service (`postgis/postgis:17-3.5` and `pgvector/pgvector:0.8.1-pg17` stay on
-      PostgreSQL 17). Report every newer major as a suggestion (see "Report what was held back" below). Moving to
-      it is a project of its own. This is an expected outcome, not a skill gap.
-    - **Never move to an end-of-life line.** endoflife.date lists the release lines of a product and when they end:
-      `https://endoflife.date/api/v1/products/<product>/`, where `<product>` is usually the image name (`postgres`
-      is `postgresql`, `mongo` is `mongodb`, `kafka` is `apache-kafka`, `node` is `nodejs`). Each entry in
-      `.result.releases` is a line: its `name` is the version prefix (`17`, `8.4`), `isEol` tells whether it has
-      ended and `eolFrom` when. Look a product up when the pick is on another line than the pin (a new major or
-      minor series), and for every pin that is held back (see "Report what was held back" below).
-        - When the line of the pick is end of life, take the newest published tag with the same shape on a line
-          that isn't. This happens when the newer lines are only published with another flavour (e.g. the image
-          stopped publishing `-alpine` tags, so the newest one belongs to a line that has ended).
-        - When there is no such tag above the current line, stay on the current line, on its latest release, and
-          report the newer lines, with the flavour they need, as a suggestion.
-        - When the current line itself is end of life and the pin can't leave it (a stateful service, an `ignore`
-          rule, no tag with the same shape), say so at the top of `## Decisions and skipped steps`.
-        - A product endoflife.date doesn't list (a 404) and a lookup that fails skip this check: record "end of
-          life not checked" for that pin.
-    - **Dependabot `ignore` rules count.** An `ignore` entry in the project's Dependabot config is the project's own
-      decision not to take an update. Look in the `updates` entry that covers the file of the pin (`docker` for a
-      Dockerfile, `docker-compose` for a Compose file, matched by directory as in Phase 6 step 3) for an entry whose
-      `dependency-name` matches the image (it can hold a `*` wildcard), and pick the newest version it still allows:
-      with `update-types: ["version-update:semver-major"]` the pin stays on its major, with
-      `version-update:semver-minor` as well on its minor; `versions` rules out the listed versions and ranges; an
-      entry with only a `dependency-name` holds the image back completely, its OS release included. The same image
-      pinned in a file Dependabot doesn't cover (e.g. a workflow's `services:`) follows the same entry, so the pins
-      stay in step. An ignored update is still reported, like the major of a stateful service (see the next rule).
-    - **Report what was held back.** Every pin that the stateful, end-of-life or `ignore` rule keeps below the
-      newest version is listed in Phase 8 and in the PR body's `## Decisions and skipped steps`, whatever the
-      reason, with:
-        - the rule that held it back (a stateful service, the `ignore` rule, an end-of-life line);
-        - the newer versions that are available: the newest version of each newer line, in the shape of the pin
-          (`18 and 19 are available`), and the newest version within the current line when the pin stays behind
-          that as well;
-        - the support of the current line, from the endoflife.date lookup above: `supported until <eolFrom>`,
-          `end of life since <eolFrom>`, `supported, no end date set` (`eolFrom` is `null`), or
-          `end of life not checked`.
-4. **Digest pins.** For `<image>:<tag>@sha256:<digest>`, bump the tag as above and replace the digest with the new
-   tag's: `docker run --rm gcr.io/go-containerregistry/crane:<version> digest <image>:<new-tag>` (the index digest of
-   a multi-platform image, which is what the pin should hold). An `<image>@sha256:<digest>` without a tag has no
-   version to compare: leave it, and list it in the report unless it has a version-source comment that names the
+3. **Pick the version:** the newest stable *published* tag (no `rc`, `beta`, `alpha`, `dev`, `nightly` or `preview`)
+   with the same **shape** as the pin, within the rules below. Never construct a tag.
+    - **Shape** is the flavour (`-alpine`, `-slim`, `-fpm`, `-musl`, or a prefix such as `light-`) plus the number of
+      version components (`8.0-bookworm` stays a minor tag, `1.38.0-musl` a patch tag), for every version in the tag
+      (`3.14.11-alpine3.25`). A date stamp (`trixie-20261123-slim`) moves to the newest date with the same codename
+      and suffix. Floating tags (`latest`, `stable`, `lts`) stay, apart from a layer's migration rules.
+    - **Never go down.** When the version found is lower than the current one, try the other sources of step 2 (the
+      tags API for Docker Hub; the releases, then `crane ls` for `ghcr.io`). When none has an equal or newer version,
+      leave the pin and record the discrepancy.
+    - **Stateful services stay on their major,** wherever they are pinned: a database, cache, queue or search engine
+      (e.g. `mysql`, `mariadb`, `postgres`, `mongo`, `redis`, `valkey`, `memcached`, `rabbitmq`, `kafka`,
+      `elasticsearch`, `opensearch`, `meilisearch`) and images built on one (`postgis/postgis:17-3.5` and
+      `pgvector/pgvector:0.8.1-pg17` stay on PostgreSQL 17). A new major often can't read the existing data directory,
+      and the pin usually mirrors production. Take the newest version within the major; a major tag
+      (`postgres:17-alpine`) stays as it is. This is an expected outcome, not a skill gap.
+    - **Dependabot `ignore` rules count.** Find the `updates` entry that covers the file of the pin (`docker` for a
+      Dockerfile, `docker-compose` for a Compose file, matched by directory as in Phase 6 step 3). When one of its
+      `ignore` entries has a `dependency-name` that matches the image (`*` is a wildcard), pick the newest version it
+      still allows: `version-update:semver-major` keeps the pin on its major, `version-update:semver-minor` as well on
+      its minor, `versions` rules out what it lists, and an entry with only a `dependency-name` holds the image back
+      completely, its OS release included. The same image in a file Dependabot doesn't cover (e.g. a workflow's
+      `services:`) follows the same entry.
+    - **Never move to an end-of-life line.** `https://endoflife.date/api/v1/products/<product>/` lists the release
+      lines in `.result.releases`: `name` is the version prefix (`17`, `8.4`), `isEol` and `eolFrom` tell whether and
+      when it ends. `<product>` is usually the image name (`postgres` is `postgresql`, `mongo` is `mongodb`, `kafka` is
+      `apache-kafka`, `node` is `nodejs`). Look it up when the pick is on another line than the pin (a new major or
+      minor series), and for every pin that is held back.
+        - The line of the pick has ended: take the newest tag with the same shape on a line that hasn't. This happens
+          when the newer lines are only published with another flavour.
+        - No such tag above the current line: stay on the current line, on its latest release, and report the newer
+          lines with the flavour they need.
+        - The current line itself has ended and the pin can't leave it: say so at the top of
+          `## Decisions and skipped steps`.
+        - Not listed (a 404) or a failed lookup: skip this check and record "end of life not checked".
+    - **The OS release in a flavour moves** to the newest stable release of the same OS (`-bookworm` → `-trixie`,
+      `-slim-bookworm` → `-slim-trixie`; the same for `-noble` and `-alpine3.22`), also when the version itself stays
+      (already the newest, or a stateful service on a major tag: `postgres:16-bookworm` → `postgres:16-trixie`). Pick
+      the version first, among the tags of every release of that OS, then the newest OS release that version is
+      published with; when there is no newer one, the flavour stays.
+        - Order the releases by `releaseDate` on endoflife.date (`debian`, `ubuntu`, `alpine-linux`) and take only
+          released ones, never Debian testing, `sid` or Alpine `edge`. When the lookup fails, keep the OS release and
+          record it.
+        - The codename of an OS image itself (`debian:trixie-slim`) is its version, not a flavour: this rule doesn't
+          apply to it.
+        - When the rebuild (step 6) or the checks fail because of the new release (e.g. an `apt` package that no
+          longer exists), keep the old one for that pin and report the newer one.
+        - Name every move in `## Decisions and skipped steps`. For PostgreSQL on Debian or Ubuntu, add that existing
+          volumes report a collation version mismatch (newer glibc) until their databases are reindexed or the volume
+          is recreated.
+    - **Report what was held back.** List every pin that the stateful, `ignore` or end-of-life rule keeps below the
+      newest version in Phase 8 and in `## Decisions and skipped steps`, with:
+        - the rule that held it back;
+        - the newest version of each newer line, in the shape of the pin (`18 and 19 are available`), and of the
+          current line when the pin stays behind that as well;
+        - the support of the current line: `supported until <eolFrom>`, `end of life since <eolFrom>`,
+          `supported, no end date set` (`eolFrom` is `null`), or `end of life not checked`.
+4. **Digest pins.** For `<image>:<tag>@sha256:<digest>`, bump the tag as above and take the digest of the new tag from
+   `crane digest <image>:<new-tag>` (run as in step 2): the index digest of a multi-platform image. Leave an
+   `<image>@sha256:<digest>` without a tag and list it in the report, unless a version-source comment names its
    version.
 5. **Update** the outdated pins, and apply the layers' migrations, in-place across all scanned files. **Keep pinned
    pairs in step:** when a pin has a "Keep in step with …" comment (or its partner has one pointing back), set the
