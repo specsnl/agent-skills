@@ -72,11 +72,11 @@ skill-gap issue.
 
 ## Commit Strategy
 
-When committing changes at the end of each phase, only stage files that are directly related to that phase's
-purpose. If other files have changed that are unrelated to the phase (e.g., a markdown file or documentation updated
-as a side-effect of running a command), commit those separately with a descriptive commit message that reflects what
-those changes actually are. Never bundle unrelated changes into a phase commit. Use the `github:create-commit` skill for every
-commit.
+Every "Commit" step below works the same way. Check `git status` for all changed and new files, stage only the ones
+that belong to the step, and commit them with the message it gives. Files that changed as a side-effect (e.g.
+documentation updated by a command) go in separate commits, one per logical group, with a message that describes them
+(e.g. `docs: Updated AGENTS.md`). Without changes there is no commit, and the run moves on. Use the
+`github:create-commit` skill for every commit.
 
 Commit messages, the PR body and the report name the command that actually ran, not the Specs task name (e.g.
 `composer run-script fix` rather than `task composer:script:fixstyle` when the project has no such task).
@@ -258,10 +258,7 @@ dependencies follows the same procedure:
    instead). Commit what passes, and list each held-back
    dependency with the errors it caused in the PR body. When no culprit can be isolated, isolate the step instead (see
    [Failure handling](#failure-handling)).
-4. **Commit.** Check git status for all changed or newly tracked files. Stage only files directly related to the
-   step (the layer lists them) and commit with the layer's commit message. Commit any remaining unrelated files
-   separately per logical group with a descriptive message (e.g. `docs: Updated AGENTS.md`).
-5. If there are no changes, skip the commit and move on.
+4. **Commit** the files the layer lists, with the layer's commit message.
 
 On failure, isolate the step (see [Failure handling](#failure-handling)); the other steps and layers continue.
 
@@ -413,15 +410,9 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
    `code:executing-commands`. Skip this step when the project has no long-running Compose services and no `reset`
    task.
 8. Run the project checks (as in Phase 3).
-9. Check `git status` for all changed files. Stage only files directly related to the image and tool version updates
-   (e.g. the Compose files and Dockerfiles found in Phase 0, `.github/workflows/*.yml`, and the Taskfiles when a
-   reference was migrated there) and commit. Commit message: `<type>(deps): Updated Docker image versions`. For any
-   remaining unrelated changed files, commit them separately with a descriptive message. In a Docker image project,
-   the Dockerfiles get one commit per base image or tool instead, with their own checks (the "Update" section of the
+9. **Commit** the files from step 1: `<type>(deps): Updated Docker image versions`. In a Docker image project, the
+   Dockerfiles get one commit per base image or tool instead, with their own checks (the "Update" section of the
    [Docker image](references/docker-image.md#update) layer); this commit then holds the remaining references.
-10. If there are no changes, skip the commit step and move on to the next phase.
-
-On failure, isolate this phase (see [Failure handling](#failure-handling)).
 
 ## Phase 5 --- GitHub Actions Updates
 
@@ -459,15 +450,12 @@ On failure, isolate this phase (see [Failure handling](#failure-handling)).
 4. Update any outdated action versions and tool inputs in-place across all scanned files. When the repository tracks
    `.github/workflows/actions.lock`, re-lock before the commit, also when no version changed: see
    [The workflow lockfile](#the-workflow-lockfile) below.
-5. Check `git status` for all changed files. Stage only files directly related to GitHub Actions updates (the
-workflows and action files from step 1, and the workflow lockfile) and commit. Commit message:
-`<type>(ci): Updated GitHub Actions versions`. For any remaining unrelated changed files, commit them separately
-with a descriptive message.
-6. If there are no changes, skip the commit step and continue with the runner images below.
-7. Scan the same files for `runs-on:` runner labels. Besides plain labels (`runs-on: ubuntu-latest`), also check
+5. **Commit** the workflows and action files from step 1, with the workflow lockfile:
+`<type>(ci): Updated GitHub Actions versions`.
+6. Scan the same files for `runs-on:` runner labels. Besides plain labels (`runs-on: ubuntu-latest`), also check
 labels in arrays (`runs-on: [ubuntu-latest]`) and in `strategy.matrix` values that `runs-on` references through an
 expression (e.g. `runs-on: ${{ matrix.os }}`, or `${{ matrix.runner.os }}` for a matrix of objects).
-8. Determine the latest **generally available** version of each GitHub-hosted runner image:
+7. Determine the latest **generally available** version of each GitHub-hosted runner image:
     - The authoritative source is the "Available Images" table in the
     [actions/runner-images](https://github.com/actions/runner-images) README
     (`gh api repos/actions/runner-images/readme -H "Accept: application/vnd.github.raw"`). It lists every image
@@ -475,7 +463,7 @@ expression (e.g. `runs-on: ${{ matrix.os }}`, or `${{ matrix.runner.os }}` for a
     - Ignore images marked as beta, (public) preview or deprecated — only use stable, generally available labels.
     - Use the architecture column, not the label name, to determine a label's architecture. The naming is not
     consistent across OS families: `ubuntu-26.04-arm` is arm64, but `macos-26` is arm64 and `macos-26-intel` is x64.
-9. Update each GitHub-hosted runner label to the latest stable version for its OS family, architecture and size:
+8. Update each GitHub-hosted runner label to the latest stable version for its OS family, architecture and size:
     - Replace floating `-latest` labels with an explicit version, even when the `-latest` label already points to
     the newest image (e.g. `ubuntu-latest` → `ubuntu-26.04`, `macos-latest` → `macos-26`,
     `macos-latest-large` → `macos-26-large`).
@@ -488,11 +476,8 @@ expression (e.g. `runs-on: ${{ matrix.os }}`, or `${{ matrix.runner.os }}` for a
     leave it as is.
     - Leave self-hosted runners and custom labels (e.g. `self-hosted`, organization-defined larger runner names,
     runner `group:` configurations) untouched.
-10. Check `git status` for all changed files. Stage only files directly related to the runner image updates and
-commit. Commit message: `<type>(ci): Updated GitHub Actions runner images`.
-11. If there are no changes, skip the commit step and continue with the references to the repository itself below.
-
-On failure, isolate this phase (see [Failure handling](#failure-handling)).
+9. **Commit** the files with updated labels: `<type>(ci): Updated GitHub Actions runner images`.
+10. Continue with the references to the repository itself below.
 
 ### The workflow lockfile
 
@@ -558,12 +543,7 @@ no `docker-compose` entry is missing coverage for its Compose images.
     - Do not change settings of existing entries beyond adding directories, and do not remove entries. If an
     entry points to a directory or ecosystem that no longer exists in the project, leave it in place and mention it
     in your final report.
-5. Check `git status` for all changed files. Stage only the Dependabot config and commit. Commit message:
-`<type>(ci): Updated Dependabot configuration`.
-6. If there is no Dependabot config or everything is already covered, skip the commit step and move on to the next
-phase.
-
-On failure, isolate this phase (see [Failure handling](#failure-handling)).
+5. **Commit** the Dependabot config: `<type>(ci): Updated Dependabot configuration`.
 
 ## Phase 7 --- Copyright Year
 
