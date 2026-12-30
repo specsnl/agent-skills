@@ -269,7 +269,7 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
     - All Dockerfiles found in Phase 0: the `FROM` lines (including every stage of a multi-stage build), images in
       `COPY --from=<image>` and `RUN --mount=from=<image>`, and `ARG` pins of tool versions (e.g.
       `ARG DOCKER_VERSION=29.8.0`) that have a version source (step 2).
-    - `.github/workflows/*.yml`: every pinned image, e.g. `container:` and `services:` images (like `mysql:`),
+    - `.github/workflows/*.yml` and `*.yaml`: every pinned image, e.g. `container:` and `services:` images (like `mysql:`),
       `uses: docker://<image>` steps, and images in `with:` inputs or `run:` scripts.
     - The Taskfiles, when they reference images (e.g. a `docker run` of a pinned tool image).
     - Leave out the references a layer claims (e.g. the `golang` images, which the Go layer bumps together with
@@ -513,7 +513,7 @@ there is none, skip this phase entirely — do not create one.
     directory containing the file.
     - Docker Compose files (the same set found in Phase 0, e.g. `compose.yml`, `compose.*.yml`) →
     `docker-compose`, in the directory containing the file.
-    - `.github/workflows/*.yml` → `github-actions`, with directory `/` (Dependabot then scans `.github/workflows`
+    - `.github/workflows/*.yml` and `*.yaml` → `github-actions`, with directory `/` (Dependabot then scans `.github/workflows`
     itself, and an `action.yml` in the root). Action files in any other directory (`.github/actions/<name>/action.yml`,
     `<name>/action.yml`) are **not** covered by `/` — each directory with an action that has external `uses:`
     references needs its own entry (e.g. `/.github/actions/<name>`, `/<name>`) or a matching glob.
