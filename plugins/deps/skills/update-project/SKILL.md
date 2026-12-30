@@ -84,6 +84,18 @@ Commit messages, the PR body and the report name the command that actually ran, 
 **Commit type.** The commit messages below are written as `<type>(deps): …` and `<type>(ci): …`. Take `<type>`
 from the project's convention (Phase 0 step 7); the default is `chore`.
 
+## Requirements
+
+Check these before anything else:
+
+- `gh`, logged in: `gh auth status --active --hostname github.com`.
+- The `gh-actions-lock` extension (`gh extension list`), only when the repository tracks
+  `.github/workflows/actions.lock`.
+
+When one is missing, end the run here, before anything has changed, and report the command that fixes it: install
+[`gh`](https://cli.github.com/), `gh auth login`, or `gh extension install github/gh-actions-lock`. This is an
+intentional end state, not a skill gap.
+
 ## Phase 0 --- Project Detection
 
 Record what the project has before changing anything, so later phases can skip cleanly instead of failing. Use file
@@ -486,9 +498,11 @@ On failure, isolate this phase (see [Failure handling](#failure-handling)).
       `*-version-file` inputs: the Go layer moves `go-version` together with `go.mod`, and a PHP or Node version
       change is a project of its own;
     - inputs already bumped with their pinned partner in Phase 4.
-4. Update any outdated action versions and tool inputs in-place across all scanned files.
+4. Update any outdated action versions and tool inputs in-place across all scanned files. When the repository tracks
+   `.github/workflows/actions.lock`, re-lock before the commit, also when no version changed: see
+   [The workflow lockfile](#the-workflow-lockfile) below.
 5. Check `git status` for all changed files. Stage only files directly related to GitHub Actions updates (the
-workflows and action files from step 1) and commit. Commit message:
+workflows and action files from step 1, and the workflow lockfile) and commit. Commit message:
 `<type>(ci): Updated GitHub Actions versions`. For any remaining unrelated changed files, commit them separately
 with a descriptive message.
 6. If there are no changes, skip the commit step and continue with the runner images below.
@@ -522,6 +536,21 @@ commit. Commit message: `<type>(ci): Updated GitHub Actions runner images`.
 
 On failure, isolate this phase (see [Failure handling](#failure-handling)).
 
+### The workflow lockfile
+
+Only when the repository tracks `.github/workflows/actions.lock`, which
+[locks](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles) the actions of the
+workflows under its `workflows:` key to a commit. A changed `uses:` makes it invalid until it is re-locked, so both go
+in the same commit. Never edit the lockfile by hand or add a workflow to it.
+
+1. Re-lock from the repository root, with the paths of the locked workflows (an error in any other workflow would block
+   the run): `gh actions-lock --relock --no-onboard --no-narrow --no-interactive <paths>`. When it fails on a
+   `local action`, add `--ignore-local-actions` here and in step 3.
+2. An error means that nothing was written: restore the ref of each action it names, re-lock again, and list the action
+   with the error in the PR body. Never pass `--accept-moved`: it trusts a commit that is no longer in the action's
+   history, which a person has to review.
+3. `gh actions-lock --verify --no-onboard --no-interactive <paths>` has to exit with 0.
+
 ### References to the repository itself
 
 Only for a repository that publishes actions or reusable workflows and calls them by its own tag, e.g. `build.yml` in
@@ -532,7 +561,9 @@ calls the previous tag, the update never reaches the consumers.
 1. Find the references with the `<owner>/<repo>` of the `origin` remote:
    `git grep -nIiE 'uses:.*<owner>/<repo>(/[^@[:space:]]+)?@' -- '*.yml' '*.yaml'`. None: skip this section. Local
    references (`uses: ./…`) have no version and need nothing. Leave a branch (`@main`), a major tag (`@v3`) and a
-   commit SHA as they are; list a SHA in the report, since the SHA of the next release isn't known yet.
+   commit SHA as they are; list a SHA in the report, since the SHA of the next release isn't known yet. Also leave an
+   action that a [locked workflow](#the-workflow-lockfile) uses, since a tag that doesn't exist yet can't be locked:
+   list it in the report and recommend calling it as `$/<path>`, without a version.
 2. Find the latest released version: the highest stable tag in the versioning scheme of the references
    (`gh api repos/<owner>/<repo>/tags --paginate --jq '.[].name'`).
 3. Decide whether to bump, from the files this run changed (`git diff --name-only <source>...HEAD`):
@@ -546,8 +577,8 @@ calls the previous tag, the update never reaches the consumers.
    Without rules it is a **patch** release. When someone can answer (see `code:autonomous-execution`), offer patch
    (recommended) and minor; without an answer, use patch. Never choose a major version: when an update looks breaking
    for the consumers (e.g. an input or output of a published action changed), say so in the PR body.
-5. Set every reference from step 1 with a full version to the next version, all in one commit. Also update the
-   examples in the documentation that name the latest released version
+5. Set every reference from step 1 with a full version, except the ones step 1 leaves, to the next version, all in one
+   commit. Also update the examples in the documentation that name the latest released version
    (`git grep -nIiF '<owner>/<repo>' -- '*.md'`, only the ones with `@<latest>`), but not a changelog, a migration
    guide or another text about an older version. Commit message:
    `<type>(ci): Bumped the internal version references to <next>`.
