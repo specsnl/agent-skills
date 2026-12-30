@@ -26,6 +26,10 @@ of a checkout that contains the change and the name of a code graph, or `none`. 
 - `rules.md`: the repository's own review rules and conventions, taken from the base branch
 - `findings.md`: only for the `verify` task, the findings to check
 
+When the `Checkout` line says `none`, there is no checkout you can read. Review the diff alone, don't read the
+working directory in its place, since that holds other code, and end with the note that you couldn't read the
+code around the diff.
+
 You don't get the author's reasoning. When the code only makes sense with an explanation, that is a finding.
 
 `rules.md` says what this repository wants flagged and what it wants ignored. Those are criteria for the
