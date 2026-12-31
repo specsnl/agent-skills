@@ -2,21 +2,20 @@
 name: update-project
 description: >
     Update the dependencies of a project in isolated commits and open one pull request: the language dependencies
-    (Composer, Go modules, Node packages), the Go and Node package manager versions, Docker images and pinned tool
-    versions, GitHub Actions and runner images, the Dependabot coverage and the copyright year. Works for PHP, Go
-    and Node projects
-    (and combinations) and for repositories that build a Docker image (one commit per base image or tool, with
-    their checksums), and follows the Specs templates and conventions in Specs projects. Use when asked to update
-    a project's dependencies, e.g. "/update-project", "update the dependencies", "run the vendor updates",
-    "werk de dependencies bij".
+    (Composer, Go modules, Node packages), the Go and Node package manager versions, OpenTofu and Terraform providers,
+    Docker images and pinned tool versions, GitHub Actions and runner images, the Dependabot coverage and the
+    copyright year. Works for PHP, Go, Node and OpenTofu projects (and combinations) and for repositories that build a
+    Docker image (one commit per base image or tool, with their checksums), and follows the Specs templates and
+    conventions in Specs projects. Use when asked to update a project's dependencies, e.g. "/update-project",
+    "update the dependencies", "run the vendor updates", "werk de dependencies bij".
 ---
 
 # Goal
 
 Perform a full dependency update of a project and open one pull request with an isolated commit per kind of
 update. The project can be a PHP application or package (Laravel, Symfony, plain PHP), a Go module (a CLI, a service,
-a library), a Node project, or a combination (e.g. a Go service with a frontend), a repository whose product is a
-Docker image, a Specs project or a third-party repository.
+a library), a Node project, an OpenTofu or Terraform repository, or a combination (e.g. a Go service with a frontend), a
+repository whose product is a Docker image, a Specs project or a third-party repository.
 
 Specs projects keep the Specs way of working: `task` targets, the Specs templates (the Laravel template for PHP,
 [`specsnl/specs-go-cli-template`](https://github.com/specsnl/specs-go-cli-template) for Go), Specsnl image naming
@@ -54,6 +53,7 @@ body bullets.
 | [Composer](references/composer.md)         | a tracked `composer.json`                                             | Composer dependencies, Specsnl PHP images                                                 |
 | [Go](references/go.md)                     | a tracked `go.mod`                                                    | Go version, Go modules, tool dependencies, Hugo modules                                   |
 | [Node](references/node.md)                 | a tracked `package.json` (not a vendored bundle)                      | the package manager version, the Node dependencies                                        |
+| [OpenTofu](references/opentofu.md)         | a tracked `.terraform.lock.hcl`                                       | OpenTofu and Terraform providers                                                          |
 | [Docker image](references/docker-image.md) | the `docker-image` topic, or a published image without an application | base images, tools with their checksums, OS packages, the manifests copied into the image |
 
 Read the layer file of every ecosystem Phase 0 detects. A project without any of them still gets the generic phases
@@ -101,11 +101,12 @@ intentional end state, not a skill gap.
 Record what the project has before changing anything, so later phases can skip cleanly instead of failing. Use file
 checks and `git ls-files` (which skips untracked directories like `vendor/` and `node_modules/`).
 
-1. **Ecosystems.** Find the manifests with `git ls-files` (`composer.json`, `go.mod`, `go.work`, `package.json`, in
-   any directory) and run the "Detect" section of each matching layer. Record per ecosystem what it found (e.g.
-   framework, application or library, `<pm>`, modules). The Composer and Node layers update the manifest in the
-   project root (Node workspaces through the root); list any other tracked `composer.json` or `package.json` in the
-   report instead of updating it. The Go layer updates every module.
+1. **Ecosystems.** Find the manifests with `git ls-files` (`composer.json`, `go.mod`, `go.work`, `package.json`,
+   `.terraform.lock.hcl`, in any directory) and run the "Detect" section of each matching layer. Record per ecosystem
+   what it found (e.g. framework, application or library, `<pm>`, modules). The Composer and Node layers update the
+   manifest in the project root (Node workspaces through the root); list any other tracked `composer.json` or
+   `package.json` in the report instead of updating it. The Go layer updates every module, the OpenTofu layer every
+   stack.
 
    Then run the "Detect" section of the [Docker image](references/docker-image.md) layer when the repository tracks a
    Dockerfile. In a Docker image project, the manifests a Dockerfile copies into the image are updated too, in their
@@ -242,10 +243,10 @@ data; record it in the PR body. Any other volume that isn't writable is an envir
 ## Phase 3 --- Ecosystem Dependencies
 
 Run the "Update" section of each detected layer, in this order: [Composer](references/composer.md),
-[Go](references/go.md), [Node](references/node.md), then the build-context manifests of the
-[Docker image](references/docker-image.md#build-context-manifests-phase-3) layer. Each layer names its steps and
-commits (e.g. the Go version, the Go modules, the `<pm>` version, the `<pm>` dependencies). Every step that updates
-dependencies follows the same procedure:
+[Go](references/go.md), [Node](references/node.md), [OpenTofu](references/opentofu.md), then the build-context
+manifests of the [Docker image](references/docker-image.md#build-context-manifests-phase-3) layer. Each layer names its
+steps and commits (e.g. the Go version, the Go modules, the `<pm>` version, the `<pm>` dependencies). Every step that
+updates dependencies follows the same procedure:
 
 1. **Update** with the layer's command.
 2. **Run the project checks**, when the layer says so: `task checkall` in Specs projects, otherwise the checks the
@@ -513,7 +514,8 @@ there is none, skip this phase entirely — do not create one.
 2. Inventory every updatable resource tracked in the repository (use `git ls-files`, so `vendor/` and
 `node_modules/` are skipped) and map each one to its Dependabot `package-ecosystem` and directory:
     - The manifests of each layer, mapped as its "Dependabot" section says (`composer.json` → `composer`,
-    `package.json` → `npm` or `bun`, `go.mod` → `gomod`), in the directory containing the file.
+    `package.json` → `npm` or `bun`, `go.mod` → `gomod`, `.terraform.lock.hcl` → `opentofu` or `terraform`), in the
+    directory containing the file.
     - Dockerfiles (the same set found in Phase 0, e.g. `php/Dockerfile`, `nginx/Dockerfile`) → `docker`, in the
     directory containing the file.
     - Docker Compose files (the same set found in Phase 0, e.g. `compose.yml`, `compose.*.yml`) →
@@ -595,7 +597,7 @@ replaces them: list them in the report.
 - The `vendor-updates` branch holds one commit per step that changed something, in this order (more if unrelated
 side-effect changes were committed separately per the Commit Strategy):
     1. The layers' commits from Phase 3, in layer order (e.g. Composer dependencies; Go version, Go modules, Hugo
-       modules; `<pm>` version, `<pm>` dependencies)
+       modules; `<pm>` version, `<pm>` dependencies; one per OpenTofu provider)
     2. Docker image versions (in a Docker image project: one commit per base image or tool, then the remaining
        references)
     3. GitHub Actions versions
@@ -676,13 +678,15 @@ selected).
   ## Test plan
   - [ ] Review the dependency changelog(s) for any breaking changes or notable updates.
   - [ ] Verify the CI workflows pass on the updated runner images.
+  - [ ] Plan `<stack>` with the updated `<name>` provider, and check that it shows no unexpected changes.
 
   ## Post-merge tasks
   - [ ] Create and push the tag `<next>` on the merge commit right away: the internal references don't resolve until
     it exists, and consumers only get these updates with a new tag.
   ```
 
-  Only include the runner images test plan item when the runner images were updated. Only include the
+  Only include the runner images test plan item when the runner images were updated, and a plan item for each stack the
+  OpenTofu layer couldn't plan. Only include the
   `## Post-merge tasks` section when Phase 5 asks for it (see
   [References to the repository itself](references/own-actions.md)), and leave out the part about the
   internal references when they weren't bumped. Only include the
