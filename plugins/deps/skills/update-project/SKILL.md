@@ -130,13 +130,18 @@ without `--profile '*'`): only the latter are long-running services to start.
 `refresh`, `checkall`, `build` (or `dc:build`) and `reset` exist, plus the tasks each layer lists. Older Specs
 projects may use other names — use whatever `task --list` shows. For each missing one, note the project's equivalent
 (see the Command reference below), or that there is none. Read a task before using it for an intent its name only
-suggests: a `cleanup` task that runs `git clean` is never a "reset".
+suggests: a `cleanup` task that runs `git clean` is never a "reset". Also note the project's own tasks that check for
+newer versions (e.g. `<name>:outdated`, `check-updates`), and what they check: Phase 8 runs the ones for pins no phase
+below covers.
 6. **Default branch:** `git symbolic-ref --short refs/remotes/origin/HEAD` (strip the `origin/` prefix), or
 `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name` when the symbolic ref is not set. Every phase
 below refers to it as `<default>`; never assume `main`.
-7. **Commit type:** the `commit-message.prefix` of the Dependabot config (`.github/dependabot.yml` or `.yaml`) when
-its entries agree on one (e.g. `build` in the Go template); otherwise the type of the recent dependency commits on
-`<default>` (`git log origin/<default> -50 --format=%s`, matching `<type>(deps):`); otherwise `chore`.
+7. **Commit convention.** Only something that defines one counts: the contributing guide, `CLAUDE.md` or `AGENTS.md`,
+a commit or title linter, or the `commit-message.prefix` of the Dependabot config (`.github/dependabot.yml` or `.yaml`).
+Follow it when there is one, and use the messages of this skill as they are when there isn't: plain subjects in the
+history ("Update X") are not a convention. Take `<type>` from that `commit-message.prefix` when its entries agree on one (e.g. `build` in the Go
+template); otherwise from the recent dependency commits on `<default>` (`git log origin/<default> -50 --format=%s`,
+matching `<type>(deps):`); otherwise `chore`.
 
 Summarize the findings in the output and continue; don't wait for a reply.
 
@@ -334,7 +339,9 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
       left out), pick the newest version it still allows: `version-update:semver-major` keeps the pin on its major,
       `version-update:semver-minor` as well on its minor, `versions` rules out what it lists, and an entry with only a
       `dependency-name` holds the image back completely, its OS release included. The same image in a file Dependabot
-      doesn't cover (e.g. a workflow's `services:`) follows the same entry.
+      doesn't cover (e.g. a workflow's `services:`) follows the same entry. A `cooldown` doesn't hold a version back: it
+      only delays Dependabot's own PRs. List each picked version that is younger than the configured cooldown in
+      `## Decisions and skipped steps`, with its release date.
     - **Never move to an end-of-life line.** `https://endoflife.date/api/v1/products/<product>/` lists the release
       lines in `.result.releases`: `name` is the version prefix (`17`, `8.4`), `isEol` and `eolFrom` tell whether and
       when it ends. `<product>` is usually the image name (`postgres` is `postgresql`, `mongo` is `mongodb`, `kafka` is
@@ -403,7 +410,9 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
    task, otherwise the Compose equivalent (`docker compose down`, then `docker compose up -d`) through
    `code:executing-commands`. Skip this step when the project has no long-running Compose services and no `reset`
    task.
-8. Run the project checks (as in Phase 3).
+8. Run the project checks (as in Phase 3), and run every updated image at least once. For an image that neither the
+   checks nor the running services use (e.g. of a formatter task), run a task that uses it and changes nothing, or
+   its version command. List the images that couldn't be tried in the PR body.
 9. **Commit** the files from step 1: `<type>(deps): Updated Docker image versions`. In a Docker image project, the
    Dockerfiles get one commit per base image or tool instead, with their own checks (the "Update" section of the
    [Docker image](references/docker-image.md#update) layer); this commit then holds the remaining references.
@@ -425,7 +434,7 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
    a major tag stays a major tag (`@v6` → `@v7`), a full version stays a full version, and a commit SHA pin moves to
    the SHA of the new release tag (keeping its `# vX.Y.Z` comment up to date). An action with an `ignore` entry in
    the `github-actions` entry of the Dependabot config follows it, like the images in Phase 4 step 3, and is
-   reported with the newer version that is available.
+   reported with the newer version that is available. A `cooldown` is handled as described there too.
     - **Version Comparison:** Compare the found version with the current version. If the new version is **lower** than
     the current version, use the following concrete fallback:
         - Query the Tags API: `GET https://api.github.com/repos/<owner>/<repo>/tags`. Use the highest
@@ -434,8 +443,10 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
           discrepancy in the report and skip updating that action.
 3. **Tool versions in action inputs.** Some actions install a tool whose version is pinned in a `with:` input (e.g.
    `version: v2.15` of `golangci-lint-action`, `hugo-version` of a Hugo setup action). Bump such an input to the
-   latest stable release of that tool (the action's `action.yml` or README names the tool's repository), keeping its
-   precision. Leave alone:
+   latest stable release of that tool (the action's `action.yml` or README names the tool's repository, or a
+   version-source comment above the pin does, as in Phase 4 step 2), keeping its precision. An input that reads
+   `${{ env.<NAME> }}` is pinned in the `env:` of the workflow, job or step: bump it there, in every workflow with the
+   same pin. Leave alone:
     - ranges and floating values (`~> v2`, `3.x`, `latest`);
     - language runtime versions (`php-version`, `go-version`, `node-version`, `python-version`, …) and
       `*-version-file` inputs: the Go layer moves `go-version` together with `go.mod`, and a PHP or Node version
@@ -564,7 +575,10 @@ that are found.
    step 3 (a stateful service or PostgreSQL extension on its major, a Dependabot `ignore` rule, a newer line that is
    end of life, a major that didn't pass its review). The latter come with the newer versions that are available and
    the support of the current line, as "Report what was held back" describes.
-3. Keep this phase a short summary. For a full audit and major-version analysis, point the user to the
+3. Run the project's own version checks from Phase 0 step 5, when reading the task shows that it changes nothing.
+   Report what is outdated, with the task that updates it. Don't run that one: this skill has no rules for those pins,
+   and the update can change live infrastructure.
+4. Keep this phase a short summary. For a full audit and major-version analysis, point the user to the
 `/deps:project-health-check` skill; don't run it from here.
 
 ------------------------------------------------------------------------
@@ -616,6 +630,15 @@ selected).
   - In a non-Specs project without a title checker config, follow the title conventions of the repository's recent
     pull requests (and its contributing guide, if any); fall back to `Update dependencies`.
 
+  **Open Dependabot PRs.** Compare them with the branch, and list them under `## Decisions and skipped steps`: the ones
+  this PR covers (it has the same or a newer version of everything they bump), and the others with the reason. Leave
+  all of them open: Dependabot closes a PR itself once its update is on `<default>`.
+
+    ```bash
+    gh pr list --state open --author app/dependabot --limit 100 --json number,title,files \
+        --jq '.[] | "#\(.number) \(.title) [\([.files[].path] | join(", "))]"'
+    ```
+
   **Suggested PR body**: Include only the bullets for steps that produced actual changes: each layer's PR body
   bullets (in layer order), followed by the generic ones below. If any additional side-effect commits were made
   (e.g. `docs: Updated AGENTS.md`), add them as extra bullets under `## Summary`.
@@ -646,6 +669,8 @@ selected).
     available
   - Moved `<image>` from 1.7.1 to 2.0.0 (a new major, <link to the notes>): <what changed>, which doesn't affect this
     project because <reason>
+  - `<image>` 1.4.0 is younger than the Dependabot cooldown of 7 days (released on 2026-12-29)
+  - Covers the Dependabot PRs #<a> and #<b>. Not covered: #<c>, <reason>
   - Replaces #<n>, which is closed
 
   ## Test plan
@@ -663,8 +688,8 @@ selected).
   internal references when they weren't bumped. Only include the
   `## Decisions and skipped steps` section when there is something to list: every skipped or isolated phase or
   step, held-back dependency, image or action kept below the newest version and OS release move (Phase 4 step 3),
-  chosen
-  source or branch name other than the defaults, replaced PR, worktree Docker decision (Phase 2), cache volume
+  version younger than the Dependabot cooldown, updated image that couldn't be tried, chosen source or branch name
+  other than the defaults, replaced PR, open Dependabot PR, worktree Docker decision (Phase 2), cache volume
   ownership change, and skill-gap issue filed.
 - **Replace the PRs of earlier runs** found in Phase 1 step 4, once the new PR exists: close each one with a comment
   that links the new PR. Leave its branch in place, since it may hold fixes someone pushed by hand:
