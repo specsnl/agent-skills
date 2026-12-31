@@ -183,6 +183,10 @@ Cheap extra checks. Each one is optional: skip it when it can't run, and say so.
   manager versions (the layers' version steps), Docker images and pinned tool versions (its "Docker Images and Pinned
   Tool Versions" phase), and GitHub Actions and runner images (its "GitHub Actions Updates" phase). Use the detection
   and version rules of those phases in `../update-project/SKILL.md`; don't duplicate them here.
+- **Workflow lockfile:** only when the repository tracks `.github/workflows/actions.lock` and `gh extension list` shows
+  `gh-actions-lock` (don't install it; skip the check without it). Run
+  `gh actions-lock --verify --no-onboard --no-interactive <paths>`, with the workflows under the `workflows:` key of the
+  lockfile, which writes nothing. Report what it finds, and the workflows that aren't in the lockfile.
 - **Dependabot coverage gaps:** the inventory of the "Dependabot Coverage" phase of `deps:update-project`, steps 2
   and 3, reported only. List the vendored, prebuilt bundles step 2 leaves out separately, not as gaps.
 
@@ -233,7 +237,7 @@ doesn't have):
 ### Node
 
 ## 5. Other observations
-EOL status, abandoned packages, staleness, Dependabot coverage, lock file sync, platform mismatches.
+EOL status, abandoned packages, staleness, workflow lockfile, Dependabot coverage, lock file sync, platform mismatches.
 
 ## Decisions and skipped checks
 
