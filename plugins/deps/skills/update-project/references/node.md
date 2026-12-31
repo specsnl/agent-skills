@@ -64,21 +64,38 @@ PR body bullet: `Updated <pm> version`.
 
 1. Update the frontend dependencies with `<pm>`'s in-range update (e.g. `pnpm update`): `task <pm>:update` in Specs
    projects, otherwise the `<pm>` command through `code:executing-commands`.
-2. Build assets: `task <pm>:script:build` in Specs projects, otherwise `<pm> run build` when `package.json` defines a
+2. Set the Playwright image to the version of the library (see [Playwright](#playwright)).
+3. Build assets: `task <pm>:script:build` in Specs projects, otherwise `<pm> run build` when `package.json` defines a
    `build` script. Skip this step when there is no build script.
-3. Check git status for all changed files. Stage only files directly related to the frontend update (e.g., the
-   lock file of `<pm>`, `node_modules/` when it is tracked, built assets) and commit. Commit message:
-   `<type>(deps): Updated <pm> dependencies` (e.g. `chore(deps): Updated pnpm dependencies`). For any remaining
-   unrelated changed files, commit them separately with a descriptive message. A new lock file of another package
-   manager (e.g. a `package-lock.json` next to `pnpm-lock.yaml`) means the wrong manager ran: discard it instead of
-   committing it.
-4. If there are no changes, skip the commit step and move on.
+4. Check git status for all changed files. Stage only files directly related to the frontend update (e.g., the lock
+   file of `<pm>`, `node_modules/` when it is tracked, built assets, the files with the Playwright image) and commit.
+   Commit message: `<type>(deps): Updated <pm> dependencies` (e.g. `chore(deps): Updated pnpm dependencies`). For any
+   remaining unrelated changed files, commit them separately with a descriptive message. A new lock file of another
+   package manager (e.g. a `package-lock.json` next to `pnpm-lock.yaml`) means the wrong manager ran: discard it
+   instead of committing it.
+5. If there are no changes, skip the commit step and move on.
 
 PR body bullet: `Updated <pm> dependencies`.
 
+### Playwright
+
+The browsers in the `mcr.microsoft.com/playwright` image only work with the same version of the npm package. When the
+project uses both, the image follows the package, in the same commit, with or without a "Keep in step with …" comment:
+
+- Set every reference to the image (Compose files, Dockerfiles, Taskfiles, workflows) to the version of
+  `@playwright/test` (or `playwright`) in the lock file: `1.66.1` → `v1.66.1-noble`. The range in `package.json` is
+  not the version. Do this also when the package didn't move but the two already differ, even when the image goes down.
+- A Dependabot `ignore` entry for the image doesn't stop this: it is usually there because Dependabot can't move the
+  two together. It does hold the OS release in the tag, which otherwise moves as in Phase 4 step 3.
+- In a Docker image project that builds on the Playwright image it is the other way around: the package follows the
+  image ("Packages paired with a base image" in the [Docker image](docker-image.md#build-context-manifests-phase-3)
+  layer).
+- When that version has no published image, set the package to the newest version that has one, and record it.
+
 ## Image rules (Phase 4)
 
-None of its own. A `node` image (e.g. the Go template's `node` service) is bumped by Phase 4 like any other image,
+The Playwright image belongs to the [Dependencies](#dependencies) step when the project uses the npm package; Phase 4
+leaves it out. A `node` image (e.g. the Go template's `node` service) is bumped by Phase 4 like any other image,
 keeping its flavour (e.g. `-slim`; the OS release in it moves, as Phase 4 step 3 says). Move it to the newest
 **LTS** major at most, never to a Current (odd) major: endoflife.date lists which majors are LTS
 (`https://endoflife.date/api/v1/products/nodejs/`). When the project pins a Node major elsewhere (`.nvmrc`,

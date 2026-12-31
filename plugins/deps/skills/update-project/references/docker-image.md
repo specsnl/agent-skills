@@ -232,8 +232,9 @@ the update. Never create a release section or a tag: releasing is up to a person
   `php:8.5.12-fpm-trixie`), prefer the tag with the same embedded version; when there is none yet, take the newest
   tag of the series and record the mismatch.
 - **Prefixed flavours** (`hashicorp/packer:light-1.16.3`) keep their prefix.
-- **Tool majors** move, like in Phase 4, within the [Compatibility](#compatibility-with-the-runtime) rules. Call each
-  major out in the PR body and the changelog, so the release can get a major version as well.
+- **Tool majors** move after the review of Phase 4 step 3 ("Review every new major before taking it"), within the
+  [Compatibility](#compatibility-with-the-runtime) rules. Call each major out in the PR body and the changelog, so the
+  release can get a major version as well.
 
 ### Compatibility with the runtime
 
