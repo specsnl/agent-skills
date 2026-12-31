@@ -54,9 +54,7 @@ Two steps, each with its own commit, following the procedure of Phase 3 in `../S
     - When the Taskfile has a `<pm>:corepack:update` task: `task <pm>:corepack:update`.
     - Otherwise, only when `package.json` pins its package manager in the `packageManager` field: run `corepack up`
       through `code:executing-commands`. Projects that do not pin a package manager skip this step.
-2. Commit separately if there are any changes. Commit message: `<type>(deps): Updated <pm> version` (e.g.
-   `chore(deps): Updated pnpm version`).
-3. If there are no changes, skip the commit step and move on.
+2. **Commit** the files it changed: `<type>(deps): Updated <pm> version` (e.g. `chore(deps): Updated pnpm version`).
 
 PR body bullet: `Updated <pm> version`.
 
@@ -67,13 +65,10 @@ PR body bullet: `Updated <pm> version`.
 2. Set the Playwright image to the version of the library (see [Playwright](#playwright)).
 3. Build assets: `task <pm>:script:build` in Specs projects, otherwise `<pm> run build` when `package.json` defines a
    `build` script. Skip this step when there is no build script.
-4. Check git status for all changed files. Stage only files directly related to the frontend update (e.g., the lock
-   file of `<pm>`, `node_modules/` when it is tracked, built assets, the files with the Playwright image) and commit.
-   Commit message: `<type>(deps): Updated <pm> dependencies` (e.g. `chore(deps): Updated pnpm dependencies`). For any
-   remaining unrelated changed files, commit them separately with a descriptive message. A new lock file of another
-   package manager (e.g. a `package-lock.json` next to `pnpm-lock.yaml`) means the wrong manager ran: discard it
-   instead of committing it.
-5. If there are no changes, skip the commit step and move on.
+4. **Commit** `package.json`, the lock file of `<pm>`, `node_modules/` (when tracked), the built assets and the files
+   with the Playwright image: `<type>(deps): Updated <pm> dependencies` (e.g. `chore(deps): Updated pnpm dependencies`).
+   A new lock file of another package manager (e.g. a `package-lock.json` next to `pnpm-lock.yaml`) means the wrong
+   manager ran: discard it.
 
 PR body bullet: `Updated <pm> dependencies`.
 

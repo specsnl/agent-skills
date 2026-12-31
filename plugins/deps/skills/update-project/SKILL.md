@@ -72,10 +72,10 @@ skill-gap issue.
 
 ## Commit Strategy
 
-Every "Commit" step below works the same way. Check `git status` for all changed and new files, stage only the ones
-that belong to the step, and commit them with the message it gives. Files that changed as a side-effect (e.g.
-documentation updated by a command) go in separate commits, one per logical group, with a message that describes them
-(e.g. `docs: Updated AGENTS.md`). Without changes there is no commit, and the run moves on. Use the
+Every "Commit" step below, and in the layer files, works the same way. Check `git status` for all changed and new
+files, stage only the ones that belong to the step, and commit them with the message it gives. Files that changed as a
+side-effect (e.g. documentation updated by a command) go in separate commits, one per logical group, with a message
+that describes them (e.g. `docs: Updated AGENTS.md`). Without changes there is no commit, and the run moves on. Use the
 `github:create-commit` skill for every commit.
 
 Commit messages, the PR body and the report name the command that actually ran, not the Specs task name (e.g.
@@ -549,7 +549,7 @@ Only for a license file with a copyright year in the repository root (`LICENSE`,
 2. When the last year isn't the current year:
     - a single year becomes the current year (`2024` → `2026`);
     - a range gets the current year as its end (`2020-2025` → `2020-2026`).
-3. Commit only the license file. Commit message: `<type>: Updated the copyright year`. No change: skip the commit.
+3. **Commit** only the license file: `<type>: Updated the copyright year`.
 
 ## Phase 8 --- Final Checks
 
