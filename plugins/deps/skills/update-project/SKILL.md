@@ -272,10 +272,11 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
     - `.github/workflows/*.yml` and `*.yaml`: every pinned image, e.g. `container:` and `services:` images (like
       `mysql:`), `uses: docker://<image>` steps, and images in `with:` inputs or `run:` scripts.
     - The Taskfiles, when they reference images (e.g. a `docker run` of a pinned tool image).
-    - Leave out the references a layer claims (e.g. the `golang` images, which the Go layer bumps together with
-      `go.mod` in Phase 3), and apply the image rules of each layer. The Specsnl PHP image rules of the Composer
-      layer ("Image rules" in `references/composer.md`) apply to every `ghcr.io/specsnl/php*` reference, also in a
-      project without a `composer.json`.
+    - Leave out the references a layer claims (the `golang` images, which the Go layer bumps together with `go.mod` in
+      Phase 3, and the Playwright image, which the Node layer keeps on the version of the npm package), and apply the
+      image rules of each layer. The Specsnl PHP image rules of the Composer layer ("Image rules" in
+      `references/composer.md`) apply to every `ghcr.io/specsnl/php*` reference, also in a project without a
+      `composer.json`.
 2. **Find the version source** of each pin, in this order:
     1. **A version-source comment** directly above the pin, e.g.
        `# Latest version: https://hub.docker.com/_/golang/tags`. Read that source through its API where there is one:
@@ -309,17 +310,31 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
       leave the pin and record the discrepancy.
     - **Stateful services stay on their major,** wherever they are pinned: a database, cache, queue or search engine
       (e.g. `mysql`, `mariadb`, `postgres`, `mongo`, `redis`, `valkey`, `memcached`, `rabbitmq`, `kafka`,
-      `elasticsearch`, `opensearch`, `meilisearch`) and images built on one (`postgis/postgis:17-3.5` and
-      `pgvector/pgvector:0.8.1-pg17` stay on PostgreSQL 17). A new major often can't read the existing data directory,
-      and the pin usually mirrors production. Take the newest version within the major; a major tag
-      (`postgres:17-alpine`) stays as it is. This is an expected outcome, not a skill gap.
+      `elasticsearch`, `opensearch`, `meilisearch`) and images built on one. A new major often can't read the existing
+      data directory, and the pin usually mirrors production. A major tag (`postgres:17-alpine`) stays as it is. This
+      is an expected outcome, not a skill gap.
+        - Within the major, the Dependabot config decides (next rule): a project locks its database to a series there.
+          Take the newest version it allows.
+        - When no `ignore` entry covers the image and the pick is on another minor series (`mysql:8.0.36` →
+          `mysql:8.4.13`), review it like a new major (see below). When it passes, take it, name the move in
+          `## Decisions and skipped steps`, and suggest the `ignore` entry that locks the series. Don't add the entry
+          yourself.
+    - **PostgreSQL extension images** (`postgis/postgis:17-3.5`, `pgvector/pgvector:0.8.1-pg17`) hold two versions, and
+      the data volume depends on both. PostgreSQL stays on its major, and so does the extension: `0.8.0-pg17` moves to
+      `0.8.7-pg17`, and `1.0.0-pg17` is reported as held back. When the extension moves:
+        - Say in `## Decisions and skipped steps` that every existing database, production included, needs
+          `ALTER EXTENSION <name> UPDATE` (PostGIS: `SELECT postgis_extensions_upgrade()`).
+        - When the tag names no OS release, compare the base of the old and the new image
+          (`docker run --rm --entrypoint cat <image> /etc/os-release`): a tag can move from Debian 11 to 13 without
+          showing it. Report a change like an OS release move, with its collation remark (see below), or "base OS not
+          checked" without Docker.
     - **Dependabot `ignore` rules count.** Find the `updates` entry that covers the file of the pin (`docker` for a
       Dockerfile, `docker-compose` for a Compose file, matched by directory as in Phase 6 step 3). When one of its
-      `ignore` entries has a `dependency-name` that matches the image (`*` is a wildcard), pick the newest version it
-      still allows: `version-update:semver-major` keeps the pin on its major, `version-update:semver-minor` as well on
-      its minor, `versions` rules out what it lists, and an entry with only a `dependency-name` holds the image back
-      completely, its OS release included. The same image in a file Dependabot doesn't cover (e.g. a workflow's
-      `services:`) follows the same entry.
+      `ignore` entries has a `dependency-name` that matches the image (`*` is a wildcard, and the registry host may be
+      left out), pick the newest version it still allows: `version-update:semver-major` keeps the pin on its major,
+      `version-update:semver-minor` as well on its minor, `versions` rules out what it lists, and an entry with only a
+      `dependency-name` holds the image back completely, its OS release included. The same image in a file Dependabot
+      doesn't cover (e.g. a workflow's `services:`) follows the same entry.
     - **Never move to an end-of-life line.** `https://endoflife.date/api/v1/products/<product>/` lists the release
       lines in `.result.releases`: `name` is the version prefix (`17`, `8.4`), `isEol` and `eolFrom` tell whether and
       when it ends. `<product>` is usually the image name (`postgres` is `postgresql`, `mongo` is `mongodb`, `kafka` is
@@ -332,6 +347,17 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
         - The current line itself has ended and the pin can't leave it: say so at the top of
           `## Decisions and skipped steps`.
         - Not listed (a 404) or a failed lookup: skip this check and record "end of life not checked".
+    - **Review every new major before taking it,** of any image or pinned tool (`0.x` → `1.0` as well). Read the
+      release notes and the upgrade guide of the releases in between, and compare each breaking change with how the
+      project uses the image: environment variables, mounted config files, command, ports, user and permissions,
+      volume paths, and the packages and binaries its Dockerfiles and scripts rely on. Passing checks don't replace
+      the review. When a release only links its pull requests, those are the notes.
+        - Nothing affects the project, or a small change solves it: take the major, with that change in the same
+          commit.
+        - It needs more (a data migration, a change in production, a redesign), or there are no release notes to
+          review: take the newest version within the current major (or series) and report the new one as held back.
+        - Either way, write in `## Decisions and skipped steps` what the major changes, what that means for this
+          project and what was adapted, with a link to the notes.
     - **The OS release in a flavour moves** to the newest stable release of the same OS (`-bookworm` → `-trixie`,
       `-slim-bookworm` → `-slim-trixie`; the same for `-noble` and `-alpine3.22`), also when the version itself stays
       (already the newest, or a stateful service on a major tag: `postgres:16-bookworm` → `postgres:16-trixie`). Pick
@@ -347,8 +373,9 @@ On failure, isolate the step (see [Failure handling](#failure-handling)); the ot
         - Name every move in `## Decisions and skipped steps`. For PostgreSQL on Debian or Ubuntu, add that existing
           volumes report a collation version mismatch (newer glibc) until their databases are reindexed or the volume
           is recreated.
-    - **Report what was held back.** List every pin that the stateful, `ignore` or end-of-life rule keeps below the
-      newest version in Phase 8 and in `## Decisions and skipped steps`, with:
+    - **Report what was held back.** List every pin that a rule above (stateful service, PostgreSQL extension,
+      `ignore`, end of life, major review) keeps below the newest version, in Phase 8 and in
+      `## Decisions and skipped steps`, with:
         - the rule that held it back;
         - the newest version of each newer line, in the shape of the pin (`18 and 19 are available`), and of the
           current line when the pin stays behind that as well;
@@ -534,9 +561,9 @@ dependencies), create a summary of the results, and suggest to the user to fix t
 that are found.
 2. List the pins Phase 4 couldn't check (no version source, a tag-less digest pin, a lower version found), and the
    pins that were kept on purpose: by a layer (e.g. the runtime line of a Docker image), or by a rule of Phase 4
-   step 3 (a stateful service on its major, a Dependabot `ignore` rule, a newer line that is end of life). The
-   latter come with the newer versions that are available and the support of the current line, as "Report what was
-   held back" describes.
+   step 3 (a stateful service or PostgreSQL extension on its major, a Dependabot `ignore` rule, a newer line that is
+   end of life, a major that didn't pass its review). The latter come with the newer versions that are available and
+   the support of the current line, as "Report what was held back" describes.
 3. Keep this phase a short summary. For a full audit and major-version analysis, point the user to the
 `/deps:project-health-check` skill; don't run it from here.
 
@@ -613,6 +640,12 @@ selected).
   - Moved `postgres` from `16-bookworm` to `16-trixie`: an existing local volume reports a collation version
     mismatch until its databases are reindexed (`REINDEX DATABASE <name>`, then
     `ALTER DATABASE <name> REFRESH COLLATION VERSION`) or the volume is recreated
+  - Moved `mysql` from 8.0 to 8.4: no Dependabot `ignore` rule locks the series. To lock it, ignore
+    `version-update:semver-major` and `version-update:semver-minor` for `mysql`
+  - Moved `pgvector` from 0.8.0 to 0.8.7: run `ALTER EXTENSION vector UPDATE` in every existing database. 1.0.0 is
+    available
+  - Moved `<image>` from 1.7.1 to 2.0.0 (a new major, <link to the notes>): <what changed>, which doesn't affect this
+    project because <reason>
   - Replaces #<n>, which is closed
 
   ## Test plan

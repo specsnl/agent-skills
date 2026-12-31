@@ -35,20 +35,22 @@ Update the dependencies of a project in isolated commits and open one pull reque
 tool versions pinned in Dockerfiles (with their version-source comments, kept-in-step pairs, other registries and
 digest pins), GitHub Actions with their tool version inputs and runner images, the Dependabot coverage and the
 copyright year. In a repository with a workflow lockfile (`.github/workflows/actions.lock`), the locked workflows are
-re-locked in the same commit as their action updates. An image tag that names an OS release moves to the newest one
-its version is published with (`16-bookworm` → `16-trixie`). Images of stateful services (databases, caches, queues,
-search engines) stay on their major version, no pin moves to a release line that is end of life, and the `ignore`
-rules of the Dependabot config are followed; every pin held back this way is reported with the newer versions that are
-available and how long its current line is supported. In a repository that publishes its own actions or reusable
-workflows, it also updates those and bumps the references to its own next version; creating the tag stays a post-merge
-task. Repositories whose product is a Docker image (the `docker-image` topic) get one commit per base image, tool or
-extension, with their download checksums, OS package pins, runtime compatibility (PECL, `engines`, the Node.js LTS
-major), generated Dockerfiles and changelog line, checked by building every image. That includes the Specsnl PHP image
-repositories, with the PHP-specific rules of the `php-images` skill of the `docker` plugin. Failing updates are fixed
-or held back, never silenced, and earlier `vendor-updates` PRs are replaced. The ecosystem-specific parts live in its
-layer files: `references/composer.md`, `references/go.md`, `references/node.md` and `references/docker-image.md`.
-Two other parts are only read when they apply: `references/worktree-docker.md` (a run in a worktree of a project with
-Compose files) and `references/own-actions.md` (a repository that calls its own actions by tag).
+re-locked in the same commit as their action updates. An image tag that names an OS release moves to the newest one its
+version is published with (`16-bookworm` → `16-trixie`). Images of stateful services (databases, caches, queues, search
+engines) stay on their major version, and so does the extension in a PostgreSQL extension image (PostGIS, pgvector).
+Every other new major is reviewed against its release notes before it is taken. The Playwright image follows the
+version of the npm package. No pin moves to a release line that is end of life, and the `ignore` rules of the
+Dependabot config are followed; every pin held back this way is reported with the newer versions that are available and
+how long its current line is supported. In a repository that publishes its own actions or reusable workflows, it also
+updates those and bumps the references to its own next version; creating the tag stays a post-merge task. Repositories
+whose product is a Docker image (the `docker-image` topic) get one commit per base image, tool or extension, with their
+download checksums, OS package pins, runtime compatibility (PECL, `engines`, the Node.js LTS major), generated
+Dockerfiles and changelog line, checked by building every image. That includes the Specsnl PHP image repositories, with
+the PHP-specific rules of the `php-images` skill of the `docker` plugin. Failing updates are fixed or held back, never
+silenced, and earlier `vendor-updates` PRs are replaced. The ecosystem-specific parts live in its layer files:
+`references/composer.md`, `references/go.md`, `references/node.md` and `references/docker-image.md`. Two other parts
+are only read when they apply: `references/worktree-docker.md` (a run in a worktree of a project with Compose files)
+and `references/own-actions.md` (a repository that calls its own actions by tag).
 
 Claude: `/deps:update-project`
 
