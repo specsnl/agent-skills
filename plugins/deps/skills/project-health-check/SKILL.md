@@ -180,9 +180,10 @@ Cheap extra checks. Each one is optional: skip it when it can't run, and say so.
   their newer majors: `deps:update-project` keeps those on their major, so a new major only shows up here.
 - **Abandoned and deprecated packages** that weren't covered in Phase 3 or 4.
 - **Staleness.** Report, without changing anything, what `deps:update-project` would bump: the language and package
-  manager versions (the layers' version steps), Docker images and pinned tool versions (its "Docker Images and Pinned
-  Tool Versions" phase), and GitHub Actions and runner images (its "GitHub Actions Updates" phase). Use the detection
-  and version rules of those phases in `../update-project/SKILL.md`; don't duplicate them here.
+  manager versions (the layers' version steps), OpenTofu and Terraform providers, Docker images and pinned tool
+  versions (its "Docker Images and Pinned Tool Versions" phase), and GitHub Actions and runner images (its "GitHub
+  Actions Updates" phase). Use the detection and version rules of those phases in `../update-project/SKILL.md`; don't
+  duplicate them here.
 - **Workflow lockfile:** only when the repository tracks `.github/workflows/actions.lock` and `gh extension list` shows
   `gh-actions-lock` (don't install it; skip the check without it). Run
   `gh actions-lock --verify --no-onboard --no-interactive <paths>`, with the workflows under the `workflows:` key of the
