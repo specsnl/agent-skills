@@ -59,8 +59,10 @@ The branch name must not contain `claude` as a word or path segment, so not `cla
 
 ## Step 3 — Write the message
 
-- A **single subject line**, imperative, following the repo's convention (for example Conventional
-  Commits when the repo uses them), referencing the issue where it helps.
+- A **single subject line**, imperative, referencing the issue where it helps. Follow the convention the
+  repo defines: in its contributing guide, `CLAUDE.md` or `AGENTS.md`, a commit or title linter, or the
+  `commit-message.prefix` of its Dependabot config. Without one, use Conventional Commits (`feat: …`,
+  `chore(deps): …`): plain subjects in the history are not a convention.
 - A body only when it adds context the subject can't carry: a few lines at most.
 - **Nothing else.** No `Co-Authored-By`, `Claude-Session`, `Generated with` or any other trailer or line
   that names Claude, an AI or an assistant as author, or links to a session.
