@@ -71,15 +71,9 @@ One step: **Composer dependencies**, following the procedure of Phase 3 in `../S
    constraints still allow the latest major versions (`composer outdated --direct --major-only`, or
    `task composer:cmd:outdated -- --direct --major-only`). Do not change the constraints; report every dependency the
    constraints exclude to the user as a suggestion. Then skip the commit step and move on.
-4. Check git status for all changed or newly tracked files resulting from the update. Group them by purpose:
-    - Stage only files directly related to the Composer update (e.g., `composer.lock`, `vendor/` when it is
-      tracked) and commit. **Laravel only:** package assets republished by the update (e.g. `public/vendor/*`
-      refreshed by `vendor:publish` in the composer scripts) belong in this commit too. Commit message:
-      `<type>(deps): Updated Composer dependencies`.
-    - For any remaining unrelated files (e.g., `AGENTS.md`, skill files, markdown docs updated as a side-effect),
-      create a separate commit per logical group with a descriptive message that reflects what those changes are
-      (e.g., `docs: Updated AGENTS.md`).
-5. If there are no changes, skip the commit step and move on.
+4. **Commit** `composer.json`, `composer.lock` and `vendor/` (when tracked):
+   `<type>(deps): Updated Composer dependencies`. **Laravel only:** package assets republished by the update (e.g.
+   `public/vendor/*` refreshed by `vendor:publish` in the composer scripts) belong in this commit too.
 
 PR body bullet: `Updated Composer dependencies`.
 
