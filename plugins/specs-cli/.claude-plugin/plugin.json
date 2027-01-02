@@ -1,0 +1,20 @@
+{
+    "name": "specs-cli",
+    "description": "A Specs plugin for projects scaffolded with the specs CLI and its templates",
+    "version": "0.0.1",
+    "author": {
+        "name": "Specsnl Team",
+        "email": "info@specs.nl",
+        "url": "https://github.com/specsnl"
+    },
+    "repository": "specsnl/agent-skills",
+    "license": "MIT",
+    "keywords": [
+        "specs-cli",
+        "template",
+        "scaffolding",
+        "sync",
+        "specs",
+        "plugin"
+    ]
+}

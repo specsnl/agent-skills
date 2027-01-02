@@ -44,6 +44,11 @@
             "description": "A Specs plugin for driving the Herdr app and herdr-core (hc)"
         },
         {
+            "name": "specs-cli",
+            "source": "./plugins/specs-cli",
+            "description": "A Specs plugin for projects scaffolded with the specs CLI and its templates"
+        },
+        {
             "name": "crit",
             "source": {
                 "source": "git-subdir",
